@@ -1,309 +1,249 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+
+import 'game_results.dart';
 import 'piece.dart';
 import 'scoring_system.dart';
-import 'game_results.dart';
 
 part 'board.freezed.dart';
-part 'board.g.dart';
 
-Color? _colorFromJson(int? value) => value == null ? null : Color(value);
-int? _colorToJson(Color? color) => color?.toARGB32();
+typedef Grid = List<List<CellData?>>;
 
 @freezed
-class CellData with _$CellData {
+abstract class CellData with _$CellData {
   const factory CellData({
-    // ignore: invalid_annotation_target
-    @JsonKey(fromJson: _colorFromJson, toJson: _colorToJson) Color? color,
+    Color? color,
     String? letter,
   }) = _CellData;
-
-  factory CellData.fromJson(Map<String, dynamic> json) => _$CellDataFromJson(json);
 }
 
 @freezed
-class Board with _$Board {
+abstract class Board with _$Board {
   const Board._();
 
   const factory Board({
-    required List<List<CellData?>> grid,
+    required Grid grid,
     Piece? currentPiece,
     Piece? heldPiece,
     @Default(false) bool isGameOver,
   }) = _Board;
 
-  factory Board.fromJson(Map<String, dynamic> json) => _$BoardFromJson(json);
-
   factory Board.empty({required int rows, required int cols}) {
-    return Board(
-      grid: List.generate(
-        rows,
-        (_) => List.generate(cols, (_) => null),
-      ),
-    );
+    return Board(grid: List.generate(rows, (_) => List<CellData?>.filled(cols, null)));
   }
+
+  int get rows => grid.length;
+  int get cols => grid[0].length;
+
+  static const int maxCascades = 32;
 
   Board lockPiece() {
-    if (currentPiece == null) return this;
-
-    var newGrid = List<List<CellData?>>.from(
-      grid.map((row) => List<CellData?>.from(row)),
-    );
-
-    // Add the current piece to the grid
-    for (var row = 0; row < currentPiece!.shape.length; row++) {
-      for (var col = 0; col < currentPiece!.shape[row].length; col++) {
-        if (currentPiece!.shape[row][col]) {
-          final gridY = currentPiece!.y + row;
-          final gridX = currentPiece!.x + col;
-          if (gridY >= 0 && gridY < rows && gridX >= 0 && gridX < cols) {
-            newGrid[gridY][gridX] = CellData(
-              color: currentPiece!.color,
-              letter: currentPiece!.letters[row][col],
-            );
-          }
-        }
+    final piece = currentPiece;
+    if (piece == null) return this;
+    final newGrid = _copy(grid);
+    for (final (row, col, letter) in piece.cells) {
+      if (row >= 0 && row < rows && col >= 0 && col < cols) {
+        newGrid[row][col] = CellData(color: piece.color, letter: letter);
       }
     }
-
-    return copyWith(
-      grid: newGrid,
-      currentPiece: null,
-    );
+    return copyWith(grid: newGrid, currentPiece: null);
   }
 
-  ClearedLinesResult clearLinesAndCalculateScore(bool Function(String) isValidWord) {
-    var newGrid = List<List<CellData?>>.generate(
-      rows,
-      (i) => List<CellData?>.from(grid[i], growable: false),
-      growable: false,
-    );
+  ClearResult resolveClears(
+    bool Function(String) isValidWord, {
+    WordRules rules = const WordRules(),
+  }) {
+    var working = _copy(grid);
+    final words = <ClearedWord>[];
+    final cleared = <Position>{};
+    var totalScore = 0;
+    var totalLines = 0;
+    var cascade = 0;
 
-    // Find words in the grid
-    var wordMatches = _findWords(newGrid, isValidWord);
-    
-    if (wordMatches.isNotEmpty) {
-      // Calculate word scores
-      var wordScores = <WordScore>[];
-      
-      for (var match in wordMatches) {
-        // Check if it's a perfect line (horizontal word that fills a line)
-        bool isPerfectLine = match.isHorizontal && 
-          match.word.length == cols &&
-          match.positions.every((pos) => 
-            newGrid[pos.row].every((cell) => cell?.letter != null));
+    while (cascade < maxCascades) {
+      final matches = findWords(working, isValidWord, rules);
+      final fullRows = [
+        for (var r = 0; r < working.length; r++)
+          if (working[r].every((cell) => cell != null)) r,
+      ];
+      if (matches.isEmpty && fullRows.isEmpty) break;
+      cascade++;
 
-        wordScores.add(WordScore(
+      final combo = ScoringSystem.comboMultiplier(matches.length);
+      final stepPositions = <Position>{};
+      for (final match in matches) {
+        final score = WordScore(
           word: match.word,
           isVertical: !match.isHorizontal,
-          isPerfectLine: isPerfectLine,
+          isPerfectLine: match.isHorizontal && match.word.length == working[0].length,
+        );
+        final points = score.points * combo * cascade;
+        totalScore += points;
+        words.add(ClearedWord(
+          text: match.word,
+          points: points,
+          cascade: cascade,
+          isVertical: !match.isHorizontal,
+          positions: match.positions,
         ));
+        stepPositions.addAll(match.positions);
       }
-
-      // Calculate total score with combinations
-      int totalScore = ScoringSystem.calculateCombinationScore(wordScores);
-
-      var clearedPositions = <Position>[];
-      for (var match in wordMatches) {
-        for (var pos in match.positions) {
-          newGrid[pos.row][pos.col] = null;
-          clearedPositions.add(pos);
+      for (final row in fullRows) {
+        for (var col = 0; col < working[row].length; col++) {
+          stepPositions.add(Position(row, col));
         }
       }
+      totalLines += fullRows.length;
+      totalScore += ScoringSystem.calculateLinesClearedScore(fullRows.length) * cascade;
 
-      newGrid = _applyGravity(newGrid);
-
-      return ClearedLinesResult(
-        newGrid,
-        totalScore,
-        wordMatches.map((m) => m.word).toList(),
-        0,
-        clearedPositions,
-      );
-    }
-
-    var completeLinesResult = _clearCompleteLines(newGrid);
-    var lineClearedPositions = <Position>[];
-    for (var row in completeLinesResult.clearedLines) {
-      for (var col = 0; col < cols; col++) {
-        lineClearedPositions.add(Position(row, col));
+      for (final pos in stepPositions) {
+        working[pos.row][pos.col] = null;
       }
+      cleared.addAll(stepPositions);
+      working = applyGravity(working);
     }
-    return ClearedLinesResult(
-      completeLinesResult.grid,
-      completeLinesResult.linesCleared > 0 
-        ? ScoringSystem.calculateLinesClearedScore(completeLinesResult.linesCleared)
-        : 0,
-      [],
-      completeLinesResult.linesCleared,
-      lineClearedPositions,
+
+    return ClearResult(
+      newGrid: working,
+      score: totalScore,
+      words: words,
+      linesCleared: totalLines,
+      cascades: cascade,
+      clearedPositions: cleared,
     );
   }
 
-  CompleteLinesResult _clearCompleteLines(List<List<CellData?>> grid) {
-    var clearedLines = <int>[];
-    
-    // Find lines to clear (from bottom to top)
-    for (var row = rows - 1; row >= 0; row--) {
-      if (grid[row].every((cell) => cell != null)) {
-        clearedLines.add(row);
-      }
-    }
-    
-    // If no lines to clear, return the same grid
-    if (clearedLines.isEmpty) {
-      return CompleteLinesResult(grid, 0, const []);
-    }
-    
-    var resultGrid = List<List<CellData?>>.generate(
-      rows,
-      (i) => List<CellData?>.filled(cols, null),
-      growable: false,
-    );
-    
-    var sourceRow = rows - 1;
-    var targetRow = rows - 1;
-    
-    while (sourceRow >= 0 && targetRow >= 0) {
-      if (clearedLines.contains(sourceRow)) {
-        sourceRow--;
-      } else {
-        resultGrid[targetRow] = List<CellData?>.from(grid[sourceRow]);
-        sourceRow--;
-        targetRow--;
-      }
-    }
-    
-    return CompleteLinesResult(resultGrid, clearedLines.length, clearedLines);
-  }
-
-  List<WordMatch> _findWords(List<List<CellData?>> grid, bool Function(String) isValidWord) {
-    var matches = <WordMatch>[];
-    
-    // Check horizontal words
-    for (var row = 0; row < rows; row++) {
-      var word = '';
-      var positions = <Position>[];
-      
-      for (var col = 0; col < cols; col++) {
-        if (grid[row][col]?.letter != null) {
-          word += grid[row][col]!.letter!;
-          positions.add(Position(row, col));
-        } else if (word.isNotEmpty) {
-          if (isValidWord(word)) {
-            matches.add(WordMatch(
-              positions: List.from(positions),
-              word: word,
-              isHorizontal: true,
-            ));
-          }
-          word = '';
-          positions.clear();
-        }
-      }
-      
-      // Check word at end of row
-      if (word.isNotEmpty && isValidWord(word)) {
-        matches.add(WordMatch(
-          positions: List.from(positions),
-          word: word,
-          isHorizontal: true,
+  static List<WordMatch> findWords(Grid grid, bool Function(String) isValidWord, WordRules rules) {
+    final matches = <WordMatch>[];
+    final rowCount = grid.length;
+    final colCount = grid[0].length;
+    if (rules.allowHorizontal) {
+      for (var r = 0; r < rowCount; r++) {
+        matches.addAll(_scanLine(
+          [for (var c = 0; c < colCount; c++) Position(r, c)],
+          grid,
+          isValidWord,
+          rules.minLength,
+          horizontal: true,
         ));
       }
     }
-    
-    // Check vertical words
-    for (var col = 0; col < cols; col++) {
-      var word = '';
-      var positions = <Position>[];
-      
-      for (var row = 0; row < rows; row++) {
-        if (grid[row][col]?.letter != null) {
-          word += grid[row][col]!.letter!;
-          positions.add(Position(row, col));
-        } else if (word.isNotEmpty) {
-          if (isValidWord(word)) {
-            matches.add(WordMatch(
-              positions: List.from(positions),
-              word: word,
-              isHorizontal: false,
-            ));
-          }
-          word = '';
-          positions.clear();
-        }
-      }
-      
-      // Check word at end of column
-      if (word.isNotEmpty && isValidWord(word)) {
-        matches.add(WordMatch(
-          positions: List.from(positions),
-          word: word,
-          isHorizontal: false,
+    if (rules.allowVertical) {
+      for (var c = 0; c < colCount; c++) {
+        matches.addAll(_scanLine(
+          [for (var r = 0; r < rowCount; r++) Position(r, c)],
+          grid,
+          isValidWord,
+          rules.minLength,
+          horizontal: false,
         ));
       }
     }
-    
     return matches;
   }
 
-  List<List<CellData?>> _applyGravity(List<List<CellData?>> grid) {
-    var newGrid = List<List<CellData?>>.generate(
-      rows,
-      (i) => List<CellData?>.filled(cols, null),
-      growable: false,
-    );
+  static List<WordMatch> _scanLine(
+    List<Position> line,
+    Grid grid,
+    bool Function(String) isValidWord,
+    int minLength, {
+    required bool horizontal,
+  }) {
+    final matches = <WordMatch>[];
+    var run = <Position>[];
+    for (final pos in [...line, null]) {
+      final letter = pos == null ? null : grid[pos.row][pos.col]?.letter;
+      if (pos != null && letter != null && letter.isNotEmpty) {
+        run.add(pos);
+        continue;
+      }
+      if (run.length >= minLength) {
+        matches.addAll(_bestWordsInRun(run, grid, isValidWord, minLength, horizontal));
+      }
+      run = <Position>[];
+    }
+    return matches;
+  }
 
-    // For each column
-    for (var col = 0; col < cols; col++) {
-      var targetRow = rows - 1;
-      
-      // Start from bottom, move cells down
-      for (var row = rows - 1; row >= 0; row--) {
-        if (grid[row][col] != null) {
-          newGrid[targetRow][col] = grid[row][col];
-          targetRow--;
+  static List<WordMatch> _bestWordsInRun(
+    List<Position> run,
+    Grid grid,
+    bool Function(String) isValidWord,
+    int minLength,
+    bool horizontal,
+  ) {
+    final text = run.map((p) => grid[p.row][p.col]!.letter!).join();
+    final taken = List<bool>.filled(run.length, false);
+    final found = <(int, int)>[];
+    for (var length = run.length; length >= minLength; length--) {
+      for (var start = 0; start + length <= run.length; start++) {
+        if (taken.sublist(start, start + length).any((t) => t)) continue;
+        if (!isValidWord(text.substring(start, start + length))) continue;
+        for (var i = start; i < start + length; i++) {
+          taken[i] = true;
+        }
+        found.add((start, length));
+      }
+    }
+    found.sort((a, b) => a.$1.compareTo(b.$1));
+    return [
+      for (final (start, length) in found)
+        WordMatch(
+          positions: run.sublist(start, start + length),
+          word: text.substring(start, start + length),
+          isHorizontal: horizontal,
+        ),
+    ];
+  }
+
+  static Grid applyGravity(Grid grid) {
+    final rowCount = grid.length;
+    final colCount = grid[0].length;
+    final result = List.generate(rowCount, (_) => List<CellData?>.filled(colCount, null));
+    for (var col = 0; col < colCount; col++) {
+      var target = rowCount - 1;
+      for (var row = rowCount - 1; row >= 0; row--) {
+        final cell = grid[row][col];
+        if (cell != null) {
+          result[target--][col] = cell;
         }
       }
     }
-
-    return newGrid;
+    return result;
   }
 
   Piece? getShadowPiece() {
-    if (currentPiece == null) return null;
-
-    var shadowPiece = currentPiece!;
-    var testY = shadowPiece.y;
-
-    // Move the piece down until it collides
-    while (isValidMove(shadowPiece.x, testY + 1, shadowPiece.shape)) {
-      testY++;
+    final piece = currentPiece;
+    if (piece == null) return null;
+    var y = piece.y;
+    while (isValidMove(piece.x, y + 1, piece.shape)) {
+      y++;
     }
+    return piece.copyWith(y: y);
+  }
 
-    return shadowPiece.copyWith(y: testY);
+  Piece? tryRotate(Piece piece, {bool clockwise = true}) {
+    final rotated = piece.rotate(clockwise: clockwise);
+    for (final (dx, dy) in piece.getWallKickData(piece.rotationState, rotated.rotationState)) {
+      final x = piece.x + dx;
+      final y = piece.y + dy;
+      if (isValidMove(x, y, rotated.shape)) return rotated.copyWith(x: x, y: y);
+    }
+    return null;
   }
 
   bool isValidMove(int x, int y, List<List<bool>> shape) {
     for (var row = 0; row < shape.length; row++) {
       for (var col = 0; col < shape[row].length; col++) {
-        if (shape[row][col]) {
-          final boardRow = y + row;
-          final boardCol = x + col;
-
-          if (boardRow < 0 || boardRow >= rows || boardCol < 0 || boardCol >= cols) {
-            return false;
-          }
-
-          if (grid[boardRow][boardCol] != null) {
-            return false;
-          }
-        }
+        if (!shape[row][col]) continue;
+        final boardRow = y + row;
+        final boardCol = x + col;
+        if (boardRow < 0 || boardRow >= rows || boardCol < 0 || boardCol >= cols) return false;
+        if (grid[boardRow][boardCol] != null) return false;
       }
     }
     return true;
   }
 
-  int get rows => grid.length;
-  int get cols => grid[0].length;
+  static Grid _copy(Grid grid) => [for (final row in grid) List<CellData?>.from(row)];
 }

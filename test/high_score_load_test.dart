@@ -11,8 +11,8 @@ void main() {
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
+    container.listen(gameControllerProvider, (_, _) {});
 
-    // Allow async init in controller to complete
     await Future.delayed(const Duration(milliseconds: 20));
 
     final state = container.read(gameControllerProvider);

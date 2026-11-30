@@ -51,7 +51,6 @@ class DictionaryService {
     final prefs = await SharedPreferences.getInstance();
     _activeWordSetId = prefs.getString(_activeWordSetKey) ?? 'default_en';
     
-    // Try to load from cache first
     final cachedSets = prefs.getString(_wordSetsKey);
     if (cachedSets != null) {
       final List<dynamic> decoded = json.decode(cachedSets);
@@ -60,7 +59,6 @@ class DictionaryService {
           item['id']: WordSet.fromJson(item),
       };
     } else {
-      // Load default English dictionary
       final String data = await rootBundle.loadString('assets/dictionary.txt');
       final defaultWords = Set<String>.from(
         data.split('\n').map((word) => word.trim().toLowerCase()),
@@ -76,7 +74,6 @@ class DictionaryService {
         ),
       };
 
-      // Cache the word sets
       await _saveWordSets();
     }
   }

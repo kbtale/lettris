@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/styles/glassmorphic_container.dart';
@@ -68,19 +68,31 @@ class SettingsScreen extends ConsumerWidget {
                           SettingsSwitch(
                             title: 'Show Animations',
                             value: settings.showAnimations,
-                            onChanged: (_) => controller.toggleAnimations(),
+                            onChanged: (v) => controller.update((s) => s.copyWith(showAnimations: v)),
                           ),
                           const SizedBox(height: 16),
                           SettingsSwitch(
-                            title: 'Enable T-Spins',
-                            value: settings.enableTSpins,
-                            onChanged: (_) => controller.toggleTSpins(),
+                            title: 'Vertical Words',
+                            value: settings.allowVerticalWords,
+                            onChanged: (v) => controller.update((s) => s.copyWith(allowVerticalWords: v)),
+                          ),
+                          const SizedBox(height: 16),
+                          SettingsSwitch(
+                            title: 'Horizontal Words',
+                            value: settings.allowHorizontalWords,
+                            onChanged: (v) => controller.update((s) => s.copyWith(allowHorizontalWords: v)),
+                          ),
+                          const SizedBox(height: 16),
+                          SettingsSwitch(
+                            title: 'Four Letter Minimum',
+                            value: settings.minWordLength >= 4,
+                            onChanged: (v) => controller.update((s) => s.copyWith(minWordLength: v ? 4 : 3)),
                           ),
                           const SizedBox(height: 16),
                           SettingsSwitch(
                             title: 'Show Ghost Piece',
                             value: settings.showGhostPiece,
-                            onChanged: (_) => controller.toggleGhostPiece(),
+                            onChanged: (v) => controller.update((s) => s.copyWith(showGhostPiece: v)),
                           ),
                           const SizedBox(height: 24),
                           Text(
@@ -93,7 +105,7 @@ class SettingsScreen extends ConsumerWidget {
                             children: RotationDirection.values.map((direction) {
                               return NeumorphicButton(
                                 width: 120,
-                                onPressed: () => controller.setRotationDirection(direction),
+                                onPressed: () => controller.update((s) => s.copyWith(rotationDirection: direction)),
                                 child: Text(
                                   direction.name,
                                   style: TextStyle(
@@ -113,7 +125,7 @@ class SettingsScreen extends ConsumerWidget {
                           const SizedBox(height: 8),
                           SettingsSlider(
                             value: settings.touchSensitivity,
-                            onChanged: controller.setTouchSensitivity,
+                            onChanged: (v) => controller.update((s) => s.copyWith(touchSensitivity: v)),
                           ),
                           const SizedBox(height: 24),
                           Text(
@@ -226,7 +238,7 @@ class SettingsScreen extends ConsumerWidget {
           onKeyEvent: (node, event) {
             if (event is KeyDownEvent) {
               final label = event.logicalKey.keyLabel;
-              controller.updateControl(action, label);
+              controller.setControl(action, label);
               Navigator.pop(context);
               return KeyEventResult.handled;
             }

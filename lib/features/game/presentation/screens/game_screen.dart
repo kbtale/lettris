@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:math';
 import 'package:flutter/scheduler.dart';
@@ -106,9 +106,10 @@ class _GameScreenState extends ConsumerState<GameScreen> with TickerProviderStat
     final boardWidthForWidth = boardHeightForWidth * 0.5;
     final gameWidth = min(boardWidthForWidth, MediaQuery.of(context).size.width * 0.85);
 
-    ref.listen(gameControllerProvider.select((s) => s.lastClearedPositions), (previous, next) {
-      if (next.isNotEmpty) {
-        _spawnParticles(next, gameWidth, gameState.board.cols);
+    ref.listen(gameControllerProvider.select((s) => s.clearEvent), (previous, next) {
+      final cleared = ref.read(gameControllerProvider).lastClear?.clearedPositions;
+      if (cleared != null && cleared.isNotEmpty) {
+        _spawnParticles(cleared.toList(), gameWidth, gameState.board.cols);
       }
     });
 
@@ -151,13 +152,10 @@ class _GameScreenState extends ConsumerState<GameScreen> with TickerProviderStat
         child: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // Calculate sizes based on available height
             final availableHeight = constraints.maxHeight;
-            // Board should be 80% of available height
             return Center(
               child: Column(
                 children: [
-                  // Game Board
                   Expanded(
                     child: Center(
                       child: SizedBox(
@@ -165,7 +163,6 @@ class _GameScreenState extends ConsumerState<GameScreen> with TickerProviderStat
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            // Hold piece and upcoming pieces
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               crossAxisAlignment: CrossAxisAlignment.center,
@@ -192,7 +189,7 @@ class _GameScreenState extends ConsumerState<GameScreen> with TickerProviderStat
                             ),
                             SizedBox(height: availableHeight * 0.02),
                             AspectRatio(
-                              aspectRatio: 0.5, // 2:1 ratio for the board
+                              aspectRatio: 0.5,
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onTapUp: (details) {
@@ -203,15 +200,13 @@ class _GameScreenState extends ConsumerState<GameScreen> with TickerProviderStat
                                   final relX = localPosition.dx / width;
                                   final relY = localPosition.dy / height;
 
-                                  // Check if tap is in hold piece area (top left corner)
                                   if (relX < 0.3 && relY < 0.3) {
                                     controller.holdPiece();
                                     return;
                                   }
 
-                                  // Rest of the tap handling for rotations
                                   if (relY < 0.5) {
-                                    controller.rotate(rotate180: true);
+                                    controller.rotate();
                                   } else {
                                     if (relX < 1/3) {
                                       controller.rotate(clockwise: false);
@@ -238,14 +233,12 @@ class _GameScreenState extends ConsumerState<GameScreen> with TickerProviderStat
                                 },
                                 child: Stack(
                                   children: [
-                                    // Touch area indicators
                                     IgnorePointer(
                                       child: CustomPaint(
                                         size: Size.infinite,
                                         painter: TouchAreaPainter(),
                                       ),
                                     ),
-                                    // Board grid
                                     GridView.builder(
                                       shrinkWrap: true,
                                       physics: const NeverScrollableScrollPhysics(),
@@ -281,7 +274,6 @@ class _GameScreenState extends ConsumerState<GameScreen> with TickerProviderStat
                                         );
                                       },
                                     ),
-                                    // Shadow piece
                                     if (gameState.board.currentPiece != null)
                                       CustomPaint(
                                         painter: PiecePainter(
@@ -290,7 +282,6 @@ class _GameScreenState extends ConsumerState<GameScreen> with TickerProviderStat
                                           color: Colors.white24,
                                         ),
                                       ),
-                                    // Current piece
                                     if (gameState.board.currentPiece != null)
                                       CustomPaint(
                                         painter: PiecePainter(
@@ -306,7 +297,6 @@ class _GameScreenState extends ConsumerState<GameScreen> with TickerProviderStat
                                           painter: _ParticlePainter(_particles),
                                         ),
                                       ),
-                                    // Game over overlay
                                     if (gameState.board.isGameOver)
                                       Container(
                                         color: Colors.black87,
@@ -459,7 +449,6 @@ class PiecePainter extends CustomPainter {
           );
           canvas.drawRect(rect, paint);
 
-          // Draw letter
           textPainter.text = TextSpan(
             text: piece.letters[row][col],
             style: TextStyle(

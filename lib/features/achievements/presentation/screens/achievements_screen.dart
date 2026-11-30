@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/styles/glassmorphic_container.dart';
 import '../../../game/presentation/controllers/achievement_controller.dart';
@@ -25,7 +25,6 @@ class AchievementsScreen extends ConsumerWidget {
         child: SafeArea(
           child: Column(
             children: [
-              // Header with back button
               Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Row(
@@ -45,7 +44,6 @@ class AchievementsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              // Achievements list
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.all(16),

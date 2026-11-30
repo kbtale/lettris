@@ -13,7 +13,7 @@ enum AchievementType {
 }
 
 @freezed
-class Achievement with _$Achievement {
+abstract class Achievement with _$Achievement {
   const factory Achievement({
     required String id,
     required String title,
@@ -28,7 +28,7 @@ class Achievement with _$Achievement {
 }
 
 @freezed
-class AchievementProgress with _$AchievementProgress {
+abstract class AchievementProgress with _$AchievementProgress {
   const factory AchievementProgress({
     @Default({}) Map<AchievementType, int> progress,
     @Default([]) List<Achievement> achievements,
@@ -42,7 +42,6 @@ class AchievementProgress with _$AchievementProgress {
         for (var type in AchievementType.values) type: 0
       },
       achievements: const [
-        // Word Formation Achievements
         Achievement(
           id: 'words_beginner',
           title: 'Word Beginner',
@@ -65,7 +64,6 @@ class AchievementProgress with _$AchievementProgress {
           threshold: 100,
         ),
 
-        // Perfect Lines Achievements
         Achievement(
           id: 'perfect_lines_beginner',
           title: 'Line Perfectionist',
@@ -88,7 +86,6 @@ class AchievementProgress with _$AchievementProgress {
           threshold: 50,
         ),
 
-        // Long Words Achievements
         Achievement(
           id: 'long_words_beginner',
           title: 'Wordsmith',
@@ -111,7 +108,6 @@ class AchievementProgress with _$AchievementProgress {
           threshold: 8,
         ),
 
-        // Special Words Achievements
         Achievement(
           id: 'special_words_beginner',
           title: 'Word Hunter',
@@ -134,7 +130,6 @@ class AchievementProgress with _$AchievementProgress {
           threshold: 20,
         ),
 
-        // Daily Streak Achievements
         Achievement(
           id: 'daily_streak_beginner',
           title: 'Daily Player',
@@ -157,7 +152,6 @@ class AchievementProgress with _$AchievementProgress {
           threshold: 30,
         ),
 
-        // Total Score Achievements
         Achievement(
           id: 'score_beginner',
           title: 'Score Hunter',

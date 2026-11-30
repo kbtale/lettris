@@ -1,65 +1,30 @@
-import 'package:flutter/material.dart';
-import 'package:freezed_annotation/freezed_annotation.dart';
 import 'dart:math';
 
-part 'piece.freezed.dart';
-part 'piece.g.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 
-enum TetrominoType {
-  I,  // Cyan
-  L,  // Orange
-  J,  // Blue
-  O,  // Yellow
-  S,  // Green
-  Z,  // Red
-  T   // Purple
-}
+part 'piece.freezed.dart';
+
+enum TetrominoType { I, L, J, O, S, Z, T }
 
 class TetrominoBag {
-  List<TetrominoType> _currentBag = [];
-  List<TetrominoType> _nextBag = [];
-  final Random _random = Random();
+  TetrominoBag({Random? random}) : _random = random ?? Random();
 
-  TetrominoBag() {
-    _fillAndShuffleBag(_currentBag);
-    _fillAndShuffleBag(_nextBag);
-  }
+  final Random _random;
+  final List<TetrominoType> _bag = [];
 
-  void _fillAndShuffleBag(List<TetrominoType> bag) {
-    bag.clear();
-    bag.addAll(TetrominoType.values);
-    bag.shuffle(_random);
-  }
-
-  TetrominoType nextPiece() {
-    if (_currentBag.isEmpty) {
-      _currentBag = List.from(_nextBag); // Create a new list to avoid reference issues
-      _nextBag = [];
-      _fillAndShuffleBag(_nextBag);
+  TetrominoType next() {
+    if (_bag.isEmpty) {
+      _bag
+        ..addAll(TetrominoType.values)
+        ..shuffle(_random);
     }
-    return _currentBag.removeAt(0);
-  }
-
-  List<TetrominoType> peekNextNPieces(int n) {
-    List<TetrominoType> pieces = [];
-    List<TetrominoType> tempCurrentBag = List.from(_currentBag);
-    List<TetrominoType> tempNextBag = List.from(_nextBag);
-
-    for (int i = 0; i < n; i++) {
-      if (tempCurrentBag.isEmpty) {
-        tempCurrentBag = List.from(tempNextBag);
-        tempNextBag = [];
-        _fillAndShuffleBag(tempNextBag);
-      }
-      pieces.add(tempCurrentBag.removeAt(0));
-    }
-
-    return pieces;
+    return _bag.removeAt(0);
   }
 }
 
 @freezed
-class Piece with _$Piece {
+abstract class Piece with _$Piece {
   const Piece._();
 
   const factory Piece({
@@ -71,89 +36,55 @@ class Piece with _$Piece {
     required List<List<String>> letters,
   }) = _Piece;
 
-  factory Piece.fromJson(Map<String, dynamic> json) => _$PieceFromJson(json);
-
   factory Piece.create({
     required int x,
     required int y,
     required TetrominoType type,
+    Random? random,
   }) {
-    final shape = List<List<bool>>.from(
-      tetrominos[type]!.map((row) => List<bool>.from(row))
-    );
-  
-    // Generate letters for the piece
-    final letters = _generateLettersForPiece(shape);
-
+    final shape = [for (final row in tetrominos[type]!) List<bool>.from(row)];
     return Piece(
       shape: shape,
       x: x,
       y: y,
       rotationState: 0,
       type: type,
-      letters: letters,
+      letters: _generateLettersForPiece(shape, random ?? Random()),
     );
   }
 
-  static List<List<String>> _generateLettersForPiece(List<List<bool>> shape) {
-    final random = Random();
-    final vowels = ['A', 'E', 'I', 'O', 'U'];
-    final consonants = [
-      'B', 'C', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'M',
-      'N', 'P', 'Q', 'R', 'S', 'T', 'V', 'W', 'X', 'Y', 'Z'
+  static const String wildcard = '*';
+  static const double wildcardChance = 0.02;
+  static const Set<String> vowels = {'A', 'E', 'I', 'O', 'U'};
+
+  static const Map<String, int> letterFrequency = {
+    'E': 12, 'A': 9, 'I': 9, 'O': 8, 'N': 6, 'R': 6, 'T': 6, 'L': 4, 'S': 4, 'U': 4,
+    'D': 4, 'G': 3, 'B': 2, 'C': 2, 'M': 2, 'P': 2, 'F': 2, 'H': 2, 'V': 2, 'W': 2,
+    'Y': 2, 'K': 1, 'J': 1, 'X': 1, 'Q': 1, 'Z': 1,
+  };
+
+  static String weightedLetter(Random random, {required bool vowel}) {
+    final pool = letterFrequency.entries.where((e) => vowels.contains(e.key) == vowel).toList();
+    final total = pool.fold<int>(0, (sum, e) => sum + e.value);
+    var roll = random.nextInt(total);
+    for (final entry in pool) {
+      roll -= entry.value;
+      if (roll < 0) return entry.key;
+    }
+    return pool.last.key;
+  }
+
+  static List<List<String>> _generateLettersForPiece(List<List<bool>> shape, Random random) {
+    final blockCount = shape.expand((row) => row).where((cell) => cell).length;
+    final vowelCount = 1 + random.nextInt(2);
+    final pool = [
+      for (var i = 0; i < blockCount; i++)
+        random.nextDouble() < wildcardChance ? wildcard : weightedLetter(random, vowel: i < vowelCount),
+    ]..shuffle(random);
+    var index = 0;
+    return [
+      for (final row in shape) [for (final cell in row) cell ? pool[index++] : ''],
     ];
-
-    // Count total blocks in the shape
-    int totalBlocks = 0;
-    for (var row in shape) {
-      for (var block in row) {
-        if (block) totalBlocks++;
-      }
-    }
-
-    // Create list of required letters
-    List<String> pieceLetters = [];
-
-    // Add 2 vowels
-    for (int i = 0; i < 2; i++) {
-      pieceLetters.add(vowels[random.nextInt(vowels.length)]);
-    }
-
-    // Add 2 consonants
-    for (int i = 0; i < 2; i++) {
-      pieceLetters.add(consonants[random.nextInt(consonants.length)]);
-    }
-
-    // Fill remaining blocks with random letters if needed
-    while (pieceLetters.length < totalBlocks) {
-      if (random.nextBool()) {
-        pieceLetters.add(vowels[random.nextInt(vowels.length)]);
-      } else {
-        pieceLetters.add(consonants[random.nextInt(consonants.length)]);
-      }
-    }
-
-    // Shuffle all letters
-    pieceLetters.shuffle(random);
-
-    // Create the 2D letter grid
-    List<List<String>> letterGrid = List.generate(
-      shape.length,
-      (i) => List.generate(shape[i].length, (j) => '', growable: false),
-      growable: false,
-    );
-
-    // Place letters in the grid where there are blocks
-    int letterIndex = 0;
-    for (int i = 0; i < shape.length; i++) {
-      for (int j = 0; j < shape[i].length; j++) {
-        if (shape[i][j]) {
-          letterGrid[i][j] = pieceLetters[letterIndex++];
-        }
-      }
-    }
-
-    return letterGrid;
   }
 
   static final Map<TetrominoType, List<List<bool>>> tetrominos = {
@@ -194,27 +125,18 @@ class Piece with _$Piece {
     ],
   };
 
-  static final Map<TetrominoType, Color> colors = {
-    TetrominoType.I: Colors.cyan,
-    TetrominoType.L: Colors.orange,
-    TetrominoType.J: Colors.blue,
-    TetrominoType.O: Colors.yellow,
-    TetrominoType.S: Colors.green,
-    TetrominoType.Z: Colors.red,
-    TetrominoType.T: Colors.purple,
-  };
-
-  static const Map<String, int> letterFrequency = {
-    'E': 12, 'A': 9, 'I': 9, 'O': 8, 'N': 6, 'R': 6, 'T': 6, 'L': 4, 'S': 4, 'U': 4,
-    'D': 4, 'G': 3, 'B': 2, 'C': 2, 'M': 2, 'P': 2, 'F': 2, 'H': 2, 'V': 2, 'W': 2,
-    'Y': 2, 'K': 1, 'J': 1, 'X': 1, 'Q': 1, 'Z': 1,
+  static const Map<TetrominoType, Color> colors = {
+    TetrominoType.I: Color(0xFF2EC4D6),
+    TetrominoType.L: Color(0xFFF08A3C),
+    TetrominoType.J: Color(0xFF4C7DF0),
+    TetrominoType.O: Color(0xFFF2C94C),
+    TetrominoType.S: Color(0xFF3FBF7F),
+    TetrominoType.Z: Color(0xFFE5484D),
+    TetrominoType.T: Color(0xFFA066E8),
   };
 
   Color get color => colors[type]!;
 
-
-
-  // Rotation offset data for JLSTZ pieces
   static const Map<int, List<(int, int)>> jlstzOffsetData = {
     0: [(0, 0), (0, 0), (0, 0), (0, 0), (0, 0)],
     1: [(0, 0), (1, 0), (1, -1), (0, 2), (1, 2)],
@@ -222,7 +144,6 @@ class Piece with _$Piece {
     3: [(0, 0), (-1, 0), (-1, -1), (0, 2), (-1, 2)],
   };
 
-  // Rotation offset data for I piece
   static const Map<int, List<(int, int)>> iOffsetData = {
     0: [(0, 0), (-1, 0), (2, 0), (-1, 0), (2, 0)],
     1: [(-1, 0), (0, 0), (0, 0), (0, 1), (0, -2)],
@@ -230,70 +151,49 @@ class Piece with _$Piece {
     3: [(0, 1), (0, 1), (0, 1), (0, -1), (0, 2)],
   };
 
-  // Rotation offset data for O piece
-  static const Map<int, List<(int, int)>> oOffsetData = {
-    0: [(0, 0)],
-    1: [(0, -1)],
-    2: [(-1, -1)],
-    3: [(-1, 0)],
-  };
-
   List<(int, int)> getWallKickData(int fromState, int toState) {
-    if (type == TetrominoType.O) {
-      return [(0, 0)]; // O piece doesn't need wall kicks
-    }
-
-    final fromOffsets = type == TetrominoType.I 
-        ? iOffsetData[fromState]!
-        : jlstzOffsetData[fromState]!;
-
-    final toOffsets = type == TetrominoType.I
-        ? iOffsetData[toState]!
-        : jlstzOffsetData[toState]!;
-
-    // Calculate kick translations by taking the difference between offset pairs
-    return List.generate(fromOffsets.length, (i) {
-      final (fromX, fromY) = fromOffsets[i];
-      final (toX, toY) = toOffsets[i];
-      return (fromX - toX, fromY - toY);
-    });
+    if (type == TetrominoType.O) return const [(0, 0)];
+    final table = type == TetrominoType.I ? iOffsetData : jlstzOffsetData;
+    final from = table[fromState]!;
+    final to = table[toState]!;
+    final (baseX, baseY) = (from[0].$1 - to[0].$1, from[0].$2 - to[0].$2);
+    return [
+      for (var i = 0; i < from.length; i++)
+        (from[i].$1 - to[i].$1 - baseX, -(from[i].$2 - to[i].$2 - baseY)),
+    ];
   }
 
-  Piece rotate({bool clockwise = true, bool rotate180 = false}) {
-    if (rotate180) {
-      if (type == TetrominoType.I || type == TetrominoType.O || 
-          type == TetrominoType.S || type == TetrominoType.Z) {
-        return this;
-      }
-      final firstRotation = rotate(clockwise: true);
-      return firstRotation.rotate(clockwise: true);
-    }
-
-    final newState = clockwise 
-        ? (rotationState + 1) % 4
-        : (rotationState + 3) % 4;
-
-    final rows = shape.length;
-    final cols = shape[0].length;
-    var newShape = List.generate(cols, (_) => List.filled(rows, false));
-    var newLetters = List.generate(cols, (_) => List.filled(rows, ''));
-
-    for (var row = 0; row < rows; row++) {
-      for (var col = 0; col < cols; col++) {
-        if (clockwise) {
-          newShape[col][rows - 1 - row] = shape[row][col];
-          newLetters[col][rows - 1 - row] = letters[row][col];
-        } else {
-          newShape[cols - 1 - col][row] = shape[row][col];
-          newLetters[cols - 1 - col][row] = letters[row][col];
-        }
+  Piece rotate({bool clockwise = true}) {
+    final size = shape.length;
+    final newShape = List.generate(size, (_) => List.filled(size, false));
+    final newLetters = List.generate(size, (_) => List.filled(size, ''));
+    for (var row = 0; row < size; row++) {
+      for (var col = 0; col < size; col++) {
+        final (r, c) = clockwise ? (col, size - 1 - row) : (size - 1 - col, row);
+        newShape[r][c] = shape[row][col];
+        newLetters[r][c] = letters[row][col];
       }
     }
-
     return copyWith(
       shape: newShape,
       letters: newLetters,
-      rotationState: newState,
+      rotationState: (rotationState + (clockwise ? 1 : 3)) % 4,
     );
+  }
+
+  Piece resetOrientation() {
+    var piece = this;
+    while (piece.rotationState != 0) {
+      piece = piece.rotate(clockwise: false);
+    }
+    return piece;
+  }
+
+  Iterable<(int, int, String)> get cells sync* {
+    for (var row = 0; row < shape.length; row++) {
+      for (var col = 0; col < shape[row].length; col++) {
+        if (shape[row][col]) yield (y + row, x + col, letters[row][col]);
+      }
+    }
   }
 }

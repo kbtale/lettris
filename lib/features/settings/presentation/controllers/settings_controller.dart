@@ -1,69 +1,44 @@
 import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../domain/models/game_settings.dart';
 
-final settingsControllerProvider =
-    StateNotifierProvider<SettingsController, GameSettings>((ref) {
-  return SettingsController();
-});
+final settingsControllerProvider = NotifierProvider<SettingsController, GameSettings>(SettingsController.new);
 
-class SettingsController extends StateNotifier<GameSettings> {
-  SettingsController() : super(const GameSettings()) {
-    _loadSettings();
+class SettingsController extends Notifier<GameSettings> {
+  static const storageKey = 'game_settings';
+
+  bool _changedBeforeLoad = false;
+
+  @override
+  GameSettings build() {
+    _load();
+    return const GameSettings();
   }
 
-  static const _settingsKey = 'game_settings';
-  late final SharedPreferences _prefs;
-
-  Future<void> _loadSettings() async {
-    _prefs = await SharedPreferences.getInstance();
-    final settingsJson = _prefs.getString(_settingsKey);
-    if (settingsJson != null) {
-      try {
-        state = GameSettings.fromJson(jsonDecode(settingsJson));
-      } catch (_) {}
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(storageKey);
+    if (raw == null || _changedBeforeLoad || !ref.mounted) return;
+    try {
+      state = GameSettings.fromJson(Map<String, dynamic>.from(jsonDecode(raw) as Map));
+    } on Object {
+      await prefs.remove(storageKey);
     }
   }
 
-  Future<void> _saveSettings() async {
-    await _prefs.setString(_settingsKey, jsonEncode(state.toJson()));
+  Future<void> update(GameSettings Function(GameSettings current) change) async {
+    _changedBeforeLoad = true;
+    state = change(state);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(storageKey, jsonEncode(state.toJson()));
   }
 
-  void toggleAnimations() {
-    state = state.copyWith(showAnimations: !state.showAnimations);
-    _saveSettings();
+  Future<void> setControl(String action, String keyLabel) {
+    return update((s) => s.copyWith(customControls: {...s.customControls, action: keyLabel}));
   }
 
-  void setRotationDirection(RotationDirection direction) {
-    state = state.copyWith(rotationDirection: direction);
-    _saveSettings();
-  }
-
-  void toggleTSpins() {
-    state = state.copyWith(enableTSpins: !state.enableTSpins);
-    _saveSettings();
-  }
-
-  void toggleGhostPiece() {
-    state = state.copyWith(showGhostPiece: !state.showGhostPiece);
-    _saveSettings();
-  }
-
-  void setTouchSensitivity(double sensitivity) {
-    state = state.copyWith(touchSensitivity: sensitivity);
-    _saveSettings();
-  }
-
-  void updateControl(String action, String control) {
-    final updatedControls = Map<String, String>.from(state.customControls);
-    updatedControls[action] = control;
-    state = state.copyWith(customControls: updatedControls);
-    _saveSettings();
-  }
-
-  void resetControls() {
-    state = state.copyWith(customControls: {});
-    _saveSettings();
-  }
+  Future<void> resetControls() => update((s) => s.copyWith(customControls: const {}));
 }

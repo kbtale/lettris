@@ -4,18 +4,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/models/achievement.dart';
 
-final achievementControllerProvider = StateNotifierProvider<AchievementController, AchievementProgress>((ref) {
-  return AchievementController();
-});
+final achievementControllerProvider =
+    NotifierProvider<AchievementController, AchievementProgress>(AchievementController.new);
 
-class AchievementController extends StateNotifier<AchievementProgress> {
+class AchievementController extends Notifier<AchievementProgress> {
   static const _progressKey = 'achievement_progress';
   static const _lastPlayedKey = 'last_played_date';
   static const _streakKey = 'current_streak';
   static const _streakStartKey = 'streak_start_date';
   
-  AchievementController() : super(AchievementProgress.initial()) {
+  @override
+  AchievementProgress build() {
     _loadProgress();
+    return AchievementProgress.initial();
   }
 
   Future<void> _loadProgress() async {
@@ -23,7 +24,7 @@ class AchievementController extends StateNotifier<AchievementProgress> {
     final progressJson = prefs.getString(_progressKey);
     if (progressJson != null) {
       try {
-        state = AchievementProgress.fromJson(jsonDecode(progressJson));
+        if (ref.mounted) state = AchievementProgress.fromJson(jsonDecode(progressJson));
       } catch (_) {}
     }
     await _updateDailyStreak();
@@ -44,26 +45,27 @@ class AchievementController extends StateNotifier<AchievementProgress> {
       final difference = today.difference(lastPlayedDate).inDays;
 
       if (difference == 1) {
-        // Consecutive day
+
         final currentStreak = prefs.getInt(_streakKey) ?? 1;
         await prefs.setInt(_streakKey, currentStreak + 1);
         _updateProgress(AchievementType.dailyStreak, currentStreak + 1);
       } else if (difference > 1) {
-        // Streak broken
+
         await prefs.setInt(_streakKey, 1);
         await prefs.setString(_streakStartKey, today.toIso8601String());
       }
     } else {
-      // First time playing
+
       await prefs.setInt(_streakKey, 1);
       await prefs.setString(_streakStartKey, today.toIso8601String());
     }
 
-    // Update last played date
+
     await prefs.setString(_lastPlayedKey, today.toIso8601String());
   }
 
   void _updateProgress(AchievementType type, int value) {
+    if (!ref.mounted) return;
     final newProgress = Map<AchievementType, int>.from(state.progress);
     newProgress[type] = value;
 
@@ -91,11 +93,11 @@ class AchievementController extends StateNotifier<AchievementProgress> {
     _updateProgress(AchievementType.wordsFormed, 
       state.progress[AchievementType.wordsFormed]! + 1);
 
-    // Check word length
+
     _updateProgress(AchievementType.longWords, 
       max(state.progress[AchievementType.longWords] ?? 0, word.length));
 
-    // Check for special letters
+
     if (word.toUpperCase().contains(RegExp(r'[QJXZ]'))) {
       _updateProgress(AchievementType.specialWords, 
         state.progress[AchievementType.specialWords]! + 1);

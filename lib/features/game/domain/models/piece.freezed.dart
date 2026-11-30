@@ -1,6 +1,6 @@
-// coverage:ignore-file
 // GENERATED CODE - DO NOT MODIFY BY HAND
-// ignore_for_file: type=lint
+// coverage:ignore-file
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'piece.dart';
@@ -9,279 +9,298 @@ part of 'piece.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// dart format off
 T _$identity<T>(T value) => value;
-
-final _privateConstructorUsedError = UnsupportedError(
-    'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models');
-
-Piece _$PieceFromJson(Map<String, dynamic> json) {
-  return _Piece.fromJson(json);
-}
-
 /// @nodoc
 mixin _$Piece {
-  List<List<bool>> get shape => throw _privateConstructorUsedError;
-  int get x => throw _privateConstructorUsedError;
-  int get y => throw _privateConstructorUsedError;
-  int get rotationState => throw _privateConstructorUsedError;
-  TetrominoType get type => throw _privateConstructorUsedError;
-  List<List<String>> get letters => throw _privateConstructorUsedError;
 
-  /// Serializes this Piece to a JSON map.
-  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+ List<List<bool>> get shape; int get x; int get y; int get rotationState; TetrominoType get type; List<List<String>> get letters;
+/// Create a copy of Piece
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PieceCopyWith<Piece> get copyWith => _$PieceCopyWithImpl<Piece>(this as Piece, _$identity);
 
-  /// Create a copy of Piece
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
-  $PieceCopyWith<Piece> get copyWith => throw _privateConstructorUsedError;
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as Piece;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Piece&&const DeepCollectionEquality().equals(other.shape, _this.shape)&&(identical(other.x, _this.x) || other.x == _this.x)&&(identical(other.y, _this.y) || other.y == _this.y)&&(identical(other.rotationState, _this.rotationState) || other.rotationState == _this.rotationState)&&(identical(other.type, _this.type) || other.type == _this.type)&&const DeepCollectionEquality().equals(other.letters, _this.letters));
+}
+
+
+@override
+int get hashCode {
+  final _this = this as Piece;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.shape),_this.x,_this.y,_this.rotationState,_this.type,const DeepCollectionEquality().hash(_this.letters));
+}
+
+@override
+String toString() {
+  final _this = this as Piece;
+  return 'Piece(shape: ${_this.shape}, x: ${_this.x}, y: ${_this.y}, rotationState: ${_this.rotationState}, type: ${_this.type}, letters: ${_this.letters})';
+}
+
+
 }
 
 /// @nodoc
-abstract class $PieceCopyWith<$Res> {
-  factory $PieceCopyWith(Piece value, $Res Function(Piece) then) =
-      _$PieceCopyWithImpl<$Res, Piece>;
-  @useResult
-  $Res call(
-      {List<List<bool>> shape,
-      int x,
-      int y,
-      int rotationState,
-      TetrominoType type,
-      List<List<String>> letters});
-}
+abstract mixin class $PieceCopyWith<$Res>  {
+  factory $PieceCopyWith(Piece value, $Res Function(Piece) _then) = _$PieceCopyWithImpl;
+@useResult
+$Res call({
+ List<List<bool>> shape, int x, int y, int rotationState, TetrominoType type, List<List<String>> letters
+});
 
+
+
+
+}
 /// @nodoc
-class _$PieceCopyWithImpl<$Res, $Val extends Piece>
+class _$PieceCopyWithImpl<$Res>
     implements $PieceCopyWith<$Res> {
-  _$PieceCopyWithImpl(this._value, this._then);
+  _$PieceCopyWithImpl(this._self, this._then);
 
-  // ignore: unused_field
-  final $Val _value;
-  // ignore: unused_field
-  final $Res Function($Val) _then;
+  final Piece _self;
+  final $Res Function(Piece) _then;
 
-  /// Create a copy of Piece
-  /// with the given fields replaced by the non-null parameter values.
-  @pragma('vm:prefer-inline')
-  @override
-  $Res call({
-    Object? shape = null,
-    Object? x = null,
-    Object? y = null,
-    Object? rotationState = null,
-    Object? type = null,
-    Object? letters = null,
-  }) {
-    return _then(_value.copyWith(
-      shape: null == shape
-          ? _value.shape
-          : shape // ignore: cast_nullable_to_non_nullable
-              as List<List<bool>>,
-      x: null == x
-          ? _value.x
-          : x // ignore: cast_nullable_to_non_nullable
-              as int,
-      y: null == y
-          ? _value.y
-          : y // ignore: cast_nullable_to_non_nullable
-              as int,
-      rotationState: null == rotationState
-          ? _value.rotationState
-          : rotationState // ignore: cast_nullable_to_non_nullable
-              as int,
-      type: null == type
-          ? _value.type
-          : type // ignore: cast_nullable_to_non_nullable
-              as TetrominoType,
-      letters: null == letters
-          ? _value.letters
-          : letters // ignore: cast_nullable_to_non_nullable
-              as List<List<String>>,
-    ) as $Val);
-  }
+/// Create a copy of Piece
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? shape = null,Object? x = null,Object? y = null,Object? rotationState = null,Object? type = null,Object? letters = null,}) {
+  return _then(Piece(
+shape: null == shape ? _self.shape : shape // ignore: cast_nullable_to_non_nullable
+as List<List<bool>>,x: null == x ? _self.x : x // ignore: cast_nullable_to_non_nullable
+as int,y: null == y ? _self.y : y // ignore: cast_nullable_to_non_nullable
+as int,rotationState: null == rotationState ? _self.rotationState : rotationState // ignore: cast_nullable_to_non_nullable
+as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as TetrominoType,letters: null == letters ? _self.letters : letters // ignore: cast_nullable_to_non_nullable
+as List<List<String>>,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [Piece].
+extension PiecePatterns on Piece {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _Piece value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _Piece() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _Piece value)  $default,){
+final _that = this;
+switch (_that) {
+case _Piece():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _Piece value)?  $default,){
+final _that = this;
+switch (_that) {
+case _Piece() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<List<bool>> shape,  int x,  int y,  int rotationState,  TetrominoType type,  List<List<String>> letters)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _Piece() when $default != null:
+return $default(_that.shape,_that.x,_that.y,_that.rotationState,_that.type,_that.letters);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<List<bool>> shape,  int x,  int y,  int rotationState,  TetrominoType type,  List<List<String>> letters)  $default,) {final _that = this;
+switch (_that) {
+case _Piece():
+return $default(_that.shape,_that.x,_that.y,_that.rotationState,_that.type,_that.letters);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<List<bool>> shape,  int x,  int y,  int rotationState,  TetrominoType type,  List<List<String>> letters)?  $default,) {final _that = this;
+switch (_that) {
+case _Piece() when $default != null:
+return $default(_that.shape,_that.x,_that.y,_that.rotationState,_that.type,_that.letters);case _:
+  return null;
+
+}
+}
+
 }
 
 /// @nodoc
-abstract class _$$PieceImplCopyWith<$Res> implements $PieceCopyWith<$Res> {
-  factory _$$PieceImplCopyWith(
-          _$PieceImpl value, $Res Function(_$PieceImpl) then) =
-      __$$PieceImplCopyWithImpl<$Res>;
-  @override
-  @useResult
-  $Res call(
-      {List<List<bool>> shape,
-      int x,
-      int y,
-      int rotationState,
-      TetrominoType type,
-      List<List<String>> letters});
+
+
+class _Piece extends Piece {
+  const _Piece({required  List<List<bool>> shape, required this.x, required this.y, required this.rotationState, required this.type, required  List<List<String>> letters}): _shape = shape,_letters = letters,super._();
+  
+
+ final  List<List<bool>> _shape;
+@override List<List<bool>> get shape {
+  if (_shape is EqualUnmodifiableListView) return _shape;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_shape);
 }
 
-/// @nodoc
-class __$$PieceImplCopyWithImpl<$Res>
-    extends _$PieceCopyWithImpl<$Res, _$PieceImpl>
-    implements _$$PieceImplCopyWith<$Res> {
-  __$$PieceImplCopyWithImpl(
-      _$PieceImpl _value, $Res Function(_$PieceImpl) _then)
-      : super(_value, _then);
-
-  /// Create a copy of Piece
-  /// with the given fields replaced by the non-null parameter values.
-  @pragma('vm:prefer-inline')
-  @override
-  $Res call({
-    Object? shape = null,
-    Object? x = null,
-    Object? y = null,
-    Object? rotationState = null,
-    Object? type = null,
-    Object? letters = null,
-  }) {
-    return _then(_$PieceImpl(
-      shape: null == shape
-          ? _value._shape
-          : shape // ignore: cast_nullable_to_non_nullable
-              as List<List<bool>>,
-      x: null == x
-          ? _value.x
-          : x // ignore: cast_nullable_to_non_nullable
-              as int,
-      y: null == y
-          ? _value.y
-          : y // ignore: cast_nullable_to_non_nullable
-              as int,
-      rotationState: null == rotationState
-          ? _value.rotationState
-          : rotationState // ignore: cast_nullable_to_non_nullable
-              as int,
-      type: null == type
-          ? _value.type
-          : type // ignore: cast_nullable_to_non_nullable
-              as TetrominoType,
-      letters: null == letters
-          ? _value._letters
-          : letters // ignore: cast_nullable_to_non_nullable
-              as List<List<String>>,
-    ));
-  }
+@override final  int x;
+@override final  int y;
+@override final  int rotationState;
+@override final  TetrominoType type;
+ final  List<List<String>> _letters;
+@override List<List<String>> get letters {
+  if (_letters is EqualUnmodifiableListView) return _letters;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_letters);
 }
 
-/// @nodoc
-@JsonSerializable()
-class _$PieceImpl extends _Piece {
-  const _$PieceImpl(
-      {required final List<List<bool>> shape,
-      required this.x,
-      required this.y,
-      required this.rotationState,
-      required this.type,
-      required final List<List<String>> letters})
-      : _shape = shape,
-        _letters = letters,
-        super._();
 
-  factory _$PieceImpl.fromJson(Map<String, dynamic> json) =>
-      _$$PieceImplFromJson(json);
+/// Create a copy of Piece
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PieceCopyWith<_Piece> get copyWith => __$PieceCopyWithImpl<_Piece>(this, _$identity);
 
-  final List<List<bool>> _shape;
-  @override
-  List<List<bool>> get shape {
-    if (_shape is EqualUnmodifiableListView) return _shape;
-    // ignore: implicit_dynamic_type
-    return EqualUnmodifiableListView(_shape);
-  }
 
-  @override
-  final int x;
-  @override
-  final int y;
-  @override
-  final int rotationState;
-  @override
-  final TetrominoType type;
-  final List<List<String>> _letters;
-  @override
-  List<List<String>> get letters {
-    if (_letters is EqualUnmodifiableListView) return _letters;
-    // ignore: implicit_dynamic_type
-    return EqualUnmodifiableListView(_letters);
-  }
 
-  @override
-  String toString() {
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Piece&&const DeepCollectionEquality().equals(other.shape, _shape)&&(identical(other.x, x) || other.x == x)&&(identical(other.y, y) || other.y == y)&&(identical(other.rotationState, rotationState) || other.rotationState == rotationState)&&(identical(other.type, type) || other.type == type)&&const DeepCollectionEquality().equals(other.letters, _letters));
+}
+
+
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_shape),x,y,rotationState,type,const DeepCollectionEquality().hash(_letters));
+}
+
+@override
+String toString() {
     return 'Piece(shape: $shape, x: $x, y: $y, rotationState: $rotationState, type: $type, letters: $letters)';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    return identical(this, other) ||
-        (other.runtimeType == runtimeType &&
-            other is _$PieceImpl &&
-            const DeepCollectionEquality().equals(other._shape, _shape) &&
-            (identical(other.x, x) || other.x == x) &&
-            (identical(other.y, y) || other.y == y) &&
-            (identical(other.rotationState, rotationState) ||
-                other.rotationState == rotationState) &&
-            (identical(other.type, type) || other.type == type) &&
-            const DeepCollectionEquality().equals(other._letters, _letters));
-  }
-
-  @JsonKey(includeFromJson: false, includeToJson: false)
-  @override
-  int get hashCode => Object.hash(
-      runtimeType,
-      const DeepCollectionEquality().hash(_shape),
-      x,
-      y,
-      rotationState,
-      type,
-      const DeepCollectionEquality().hash(_letters));
-
-  /// Create a copy of Piece
-  /// with the given fields replaced by the non-null parameter values.
-  @JsonKey(includeFromJson: false, includeToJson: false)
-  @override
-  @pragma('vm:prefer-inline')
-  _$$PieceImplCopyWith<_$PieceImpl> get copyWith =>
-      __$$PieceImplCopyWithImpl<_$PieceImpl>(this, _$identity);
-
-  @override
-  Map<String, dynamic> toJson() {
-    return _$$PieceImplToJson(
-      this,
-    );
-  }
 }
 
-abstract class _Piece extends Piece {
-  const factory _Piece(
-      {required final List<List<bool>> shape,
-      required final int x,
-      required final int y,
-      required final int rotationState,
-      required final TetrominoType type,
-      required final List<List<String>> letters}) = _$PieceImpl;
-  const _Piece._() : super._();
 
-  factory _Piece.fromJson(Map<String, dynamic> json) = _$PieceImpl.fromJson;
-
-  @override
-  List<List<bool>> get shape;
-  @override
-  int get x;
-  @override
-  int get y;
-  @override
-  int get rotationState;
-  @override
-  TetrominoType get type;
-  @override
-  List<List<String>> get letters;
-
-  /// Create a copy of Piece
-  /// with the given fields replaced by the non-null parameter values.
-  @override
-  @JsonKey(includeFromJson: false, includeToJson: false)
-  _$$PieceImplCopyWith<_$PieceImpl> get copyWith =>
-      throw _privateConstructorUsedError;
 }
+
+/// @nodoc
+abstract mixin class _$PieceCopyWith<$Res> implements $PieceCopyWith<$Res> {
+  factory _$PieceCopyWith(_Piece value, $Res Function(_Piece) _then) = __$PieceCopyWithImpl;
+@override @useResult
+$Res call({
+ List<List<bool>> shape, int x, int y, int rotationState, TetrominoType type, List<List<String>> letters
+});
+
+
+
+
+}
+/// @nodoc
+class __$PieceCopyWithImpl<$Res>
+    implements _$PieceCopyWith<$Res> {
+  __$PieceCopyWithImpl(this._self, this._then);
+
+  final _Piece _self;
+  final $Res Function(_Piece) _then;
+
+/// Create a copy of Piece
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? shape = null,Object? x = null,Object? y = null,Object? rotationState = null,Object? type = null,Object? letters = null,}) {
+  return _then(_Piece(
+shape: null == shape ? _self._shape : shape // ignore: cast_nullable_to_non_nullable
+as List<List<bool>>,x: null == x ? _self.x : x // ignore: cast_nullable_to_non_nullable
+as int,y: null == y ? _self.y : y // ignore: cast_nullable_to_non_nullable
+as int,rotationState: null == rotationState ? _self.rotationState : rotationState // ignore: cast_nullable_to_non_nullable
+as int,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
+as TetrominoType,letters: null == letters ? _self._letters : letters // ignore: cast_nullable_to_non_nullable
+as List<List<String>>,
+  ));
+}
+
+
+}
+
+// dart format on

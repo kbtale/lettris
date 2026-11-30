@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AnimatedBackground extends StatelessWidget {
   const AnimatedBackground({super.key});
@@ -17,9 +16,6 @@ class AnimatedBackground extends StatelessWidget {
           ],
         ),
       ),
-    ).animate()
-      .fadeIn(duration: const Duration(seconds: 1))
-      .shimmer(duration: const Duration(seconds: 3), curve: Curves.easeInOut)
-      .animate(onPlay: (controller) => controller.repeat());
+    );
   }
 }
