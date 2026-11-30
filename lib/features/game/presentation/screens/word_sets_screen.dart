@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/styles/glassmorphic_container.dart';
-import '../../../../core/styles/neumorphic_button.dart';
+
 import '../../domain/services/dictionary_service.dart';
 
 class WordSetsScreen extends ConsumerWidget {
@@ -9,222 +8,103 @@ class WordSetsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final dictionaryService = ref.watch(dictionaryServiceProvider);
-    final wordSets = dictionaryService.getWordSets();
-    final activeSet = dictionaryService.getActiveWordSet();
+    final state = ref.watch(wordSetsProvider);
+    final controller = ref.read(wordSetsProvider.notifier);
 
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.blue.shade900,
-              Colors.purple.shade900,
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => Navigator.pop(context),
+      appBar: AppBar(title: const Text('Word Sets')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => showDialog<void>(context: context, builder: (_) => const _CreateWordSetDialog()),
+        icon: const Icon(Icons.add),
+        label: const Text('New set'),
+      ),
+      body: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+        itemCount: state.sets.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          final set = state.sets[index];
+          final active = set.id == state.activeId;
+          return Card(
+            child: ListTile(
+              onTap: () => controller.select(set.id),
+              leading: Icon(active ? Icons.radio_button_checked : Icons.radio_button_off),
+              title: Text(set.name),
+              subtitle: Text('${set.words.length} words${set.description.isEmpty ? '' : ' · ${set.description}'}'),
+              trailing: set.isOfficial
+                  ? null
+                  : IconButton(
+                      tooltip: 'Delete',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => controller.delete(set.id),
                     ),
-                    const Text(
-                      'Word Sets',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.add, color: Colors.white),
-                      onPressed: () => _showAddWordSetDialog(context, dictionaryService),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: wordSets.length,
-                  itemBuilder: (context, index) {
-                    final wordSet = wordSets[index];
-                    final isActive = wordSet.id == activeSet?.id;
-
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: GlassmorphicContainer(
-                        blur: 10,
-                        opacity: 0.1,
-                        borderRadius: BorderRadius.circular(15),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (isActive ? Colors.green : Colors.blue).withValues(alpha: 0.2),
-                            blurRadius: 10,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                        child: ListTile(
-                          leading: Icon(
-                            wordSet.isOfficial ? Icons.verified : Icons.description,
-                            color: wordSet.isOfficial ? Colors.blue : Colors.grey,
-                            size: 32,
-                          ),
-                          title: Text(
-                            wordSet.name,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                            ),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                wordSet.description,
-                                style: TextStyle(
-                                  color: Colors.grey.shade300,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${wordSet.words.length} words',
-                                style: TextStyle(
-                                  color: Colors.grey.shade400,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                          trailing: isActive
-                              ? const Icon(
-                                  Icons.check_circle,
-                                  color: Colors.green,
-                                  size: 28,
-                                )
-                              : IconButton(
-                                  icon: const Icon(
-                                    Icons.play_circle_outline,
-                                    color: Colors.blue,
-                                    size: 28,
-                                  ),
-                                  onPressed: () async {
-                                    await dictionaryService.setActiveWordSet(wordSet.id);
-                                    if (context.mounted) {
-                                      Navigator.pop(context);
-                                    }
-                                  },
-                                ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
+}
 
-  Future<void> _showAddWordSetDialog(
-      BuildContext context, DictionaryService dictionaryService) async {
-    final nameController = TextEditingController();
-    final descriptionController = TextEditingController();
-    final wordsController = TextEditingController();
+class _CreateWordSetDialog extends ConsumerStatefulWidget {
+  const _CreateWordSetDialog();
 
-    return showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.grey.shade900,
-        title: const Text(
-          'Add Word Set',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                labelStyle: TextStyle(color: Colors.grey),
-                enabledBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: Colors.grey),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: descriptionController,
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(
-                labelText: 'Description',
-                labelStyle: TextStyle(color: Colors.grey),
-                enabledBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: Colors.grey),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: wordsController,
-              style: const TextStyle(color: Colors.white),
-              maxLines: 5,
-              decoration: const InputDecoration(
-                labelText: 'Words (one per line)',
-                labelStyle: TextStyle(color: Colors.grey),
-                enabledBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: Colors.grey),
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+  @override
+  ConsumerState<_CreateWordSetDialog> createState() => _CreateWordSetDialogState();
+}
+
+class _CreateWordSetDialogState extends ConsumerState<_CreateWordSetDialog> {
+  final _name = TextEditingController();
+  final _words = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _words.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final words = _words.text.split(RegExp(r'[\s,;]+'));
+    if (_name.text.trim().isEmpty) {
+      setState(() => _error = 'Give the set a name.');
+      return;
+    }
+    if (DictionaryService.sanitizeWords(words).isEmpty) {
+      setState(() => _error = 'Add at least one word with 3 to 10 letters.');
+      return;
+    }
+    final navigator = Navigator.of(context);
+    await ref.read(wordSetsProvider.notifier).add(_name.text, words);
+    navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New word set'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Name')),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _words,
+            maxLines: 5,
+            decoration: const InputDecoration(labelText: 'Words', hintText: 'Separate with spaces or commas'),
           ),
-          NeumorphicButton(
-            onPressed: () {
-              final words = wordsController.text
-                  .split('\n')
-                  .map((w) => w.trim().toLowerCase())
-                  .where((w) => w.isNotEmpty)
-                  .toSet();
-
-              final wordSet = WordSet(
-                id: DateTime.now().millisecondsSinceEpoch.toString(),
-                name: nameController.text,
-                description: descriptionController.text,
-                isOfficial: false,
-                words: words,
-              );
-
-              dictionaryService.addWordSet(wordSet);
-              Navigator.pop(context);
-            },
-            child: const Text(
-              'Submit',
-              style: TextStyle(color: Colors.white),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
-          ),
         ],
       ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _save, child: const Text('Create')),
+      ],
     );
   }
 }

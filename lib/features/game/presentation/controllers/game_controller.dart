@@ -16,9 +16,10 @@ enum GameStatus { playing, paused, gameOver }
 
 final randomProvider = Provider<Random>((ref) => Random());
 
-final wordValidatorProvider = Provider<bool Function(String)>(
-  (ref) => ref.watch(dictionaryServiceProvider).isValidWord,
-);
+final wordValidatorProvider = Provider<bool Function(String)>((ref) {
+  ref.watch(wordSetsProvider);
+  return ref.watch(dictionaryServiceProvider).isValidWord;
+});
 
 final gameControllerProvider = NotifierProvider.autoDispose<GameController, GameState>(GameController.new);
 
