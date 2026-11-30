@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/styles/glassmorphic_container.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../game/presentation/controllers/achievement_controller.dart';
 
 class AchievementsScreen extends ConsumerWidget {
@@ -8,134 +10,50 @@ class AchievementsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final achievementProgress = ref.watch(achievementControllerProvider);
+    final progress = ref.watch(achievementControllerProvider);
+    final s = ref.watch(stringsProvider);
+    final unlocked = progress.achievements.where((a) => a.unlocked).length;
 
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.blue.shade900,
-              Colors.purple.shade900,
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
+      appBar: AppBar(title: Text(s.achievements)),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                    const Text(
-                      'Achievements',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
+              Text(
+                s.unlockedOf(unlocked, progress.achievements.length),
+                style: const TextStyle(color: Palette.inkMuted),
               ),
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: achievementProgress.achievements.length,
-                  itemBuilder: (context, index) {
-                    final achievement = achievementProgress.achievements[index];
-                    final currentProgress = achievementProgress.progress[achievement.type] ?? 0;
-                    final progressPercentage = currentProgress / achievement.threshold;
-
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: GlassmorphicContainer(
-                        blur: 10,
-                        opacity: achievement.unlocked ? 0.1 : 0.05,
-                        borderRadius: BorderRadius.circular(15),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (achievement.unlocked ? Colors.green : Colors.blue).withValues(alpha: 0.2),
-                            blurRadius: 10,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                        child: ListTile(
-                          leading: Icon(
-                            achievement.unlocked ? Icons.emoji_events : Icons.lock_outline,
-                            color: achievement.unlocked ? Colors.amber : Colors.grey,
-                            size: 32,
-                          ),
-                          title: Text(
-                            achievement.title,
-                            style: TextStyle(
-                              color: achievement.unlocked ? Colors.white : Colors.grey,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
+              const SizedBox(height: 12),
+              for (final a in progress.achievements)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    child: ListTile(
+                      leading: Icon(
+                        a.unlocked ? Icons.emoji_events_rounded : Icons.lock_outline_rounded,
+                        color: a.unlocked ? Palette.accent : Palette.inkFaint,
+                      ),
+                      title: Text(
+                        s.achievementTitle(a.id, a.title),
+                        style: TextStyle(color: a.unlocked ? Palette.ink : Palette.inkMuted, fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(s.achievementDescription(a.id, a.description)),
+                      trailing: a.unlocked
+                          ? null
+                          : Text(
+                              '${(progress.progress[a.type] ?? 0).clamp(0, a.threshold)}/${a.threshold}',
+                              style: const TextStyle(color: Palette.inkMuted, fontFeatures: [FontFeature.tabularFigures()]),
                             ),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                achievement.description,
-                                style: TextStyle(
-                                  color: achievement.unlocked ? Colors.white70 : Colors.grey.shade600,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: LinearProgressIndicator(
-                                  value: progressPercentage.clamp(0.0, 1.0),
-                                  backgroundColor: Colors.black26,
-                                  valueColor: AlwaysStoppedAnimation(
-                                    achievement.unlocked ? Colors.green : Colors.blue,
-                                  ),
-                                  minHeight: 8,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '$currentProgress / ${achievement.threshold}',
-                                style: TextStyle(
-                                  color: achievement.unlocked ? Colors.white70 : Colors.grey.shade600,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                          trailing: achievement.unlocked && achievement.unlockedAt != null
-                              ? Tooltip(
-                                  message: 'Unlocked on ${_formatDate(achievement.unlockedAt!)}',
-                                  child: const Icon(
-                                    Icons.check_circle,
-                                    color: Colors.green,
-                                    size: 28,
-                                  ),
-                                )
-                              : null,
-                        ),
-                      ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
       ),
     );
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
 }

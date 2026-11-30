@@ -1,12 +1,12 @@
 {
-    "name": "lettris",
-    "short_name": "lettris",
+    "name": "Lettris",
+    "short_name": "Lettris",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#0E1117",
+    "theme_color": "#0E1117",
+    "description": "A falling-block word puzzle. Drop letter tiles, spell words, chain cascades.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

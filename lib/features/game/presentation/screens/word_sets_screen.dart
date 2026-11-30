@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../domain/services/dictionary_service.dart';
 
 class WordSetsScreen extends ConsumerWidget {
@@ -10,13 +11,14 @@ class WordSetsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(wordSetsProvider);
     final controller = ref.read(wordSetsProvider.notifier);
+    final s = ref.watch(stringsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Word Sets')),
+      appBar: AppBar(title: Text(s.wordSets)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showDialog<void>(context: context, builder: (_) => const _CreateWordSetDialog()),
         icon: const Icon(Icons.add),
-        label: const Text('New set'),
+        label: Text(s.newSet),
       ),
       body: ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -30,11 +32,11 @@ class WordSetsScreen extends ConsumerWidget {
               onTap: () => controller.select(set.id),
               leading: Icon(active ? Icons.radio_button_checked : Icons.radio_button_off),
               title: Text(set.name),
-              subtitle: Text('${set.words.length} words${set.description.isEmpty ? '' : ' · ${set.description}'}'),
+              subtitle: Text(set.isOfficial ? '${s.officialSet} · ${s.wordCount(set.words.length)}' : s.wordCount(set.words.length)),
               trailing: set.isOfficial
                   ? null
                   : IconButton(
-                      tooltip: 'Delete',
+                      tooltip: s.delete,
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () => controller.delete(set.id),
                     ),
@@ -66,13 +68,14 @@ class _CreateWordSetDialogState extends ConsumerState<_CreateWordSetDialog> {
   }
 
   Future<void> _save() async {
+    final s = ref.read(stringsProvider);
     final words = _words.text.split(RegExp(r'[\s,;]+'));
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = 'Give the set a name.');
+      setState(() => _error = s.nameRequired);
       return;
     }
     if (DictionaryService.sanitizeWords(words).isEmpty) {
-      setState(() => _error = 'Add at least one word with 3 to 10 letters.');
+      setState(() => _error = s.wordsRequired);
       return;
     }
     final navigator = Navigator.of(context);
@@ -82,17 +85,18 @@ class _CreateWordSetDialogState extends ConsumerState<_CreateWordSetDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final s = ref.watch(stringsProvider);
     return AlertDialog(
-      title: const Text('New word set'),
+      title: Text(s.newWordSet),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(controller: _name, decoration: const InputDecoration(labelText: 'Name')),
+          TextField(controller: _name, decoration: InputDecoration(labelText: s.name)),
           const SizedBox(height: 12),
           TextField(
             controller: _words,
             maxLines: 5,
-            decoration: const InputDecoration(labelText: 'Words', hintText: 'Separate with spaces or commas'),
+            decoration: InputDecoration(labelText: s.words, hintText: s.wordsHint),
           ),
           if (_error != null)
             Padding(
@@ -102,8 +106,8 @@ class _CreateWordSetDialogState extends ConsumerState<_CreateWordSetDialog> {
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _save, child: const Text('Create')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(s.cancel)),
+        FilledButton(onPressed: _save, child: Text(s.create)),
       ],
     );
   }

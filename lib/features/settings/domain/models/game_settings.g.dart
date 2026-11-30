@@ -15,6 +15,7 @@ _GameSettings _$GameSettingsFromJson(Map<String, dynamic> json) =>
       showAnimations: json['showAnimations'] as bool? ?? true,
       soundEnabled: json['soundEnabled'] as bool? ?? true,
       hapticsEnabled: json['hapticsEnabled'] as bool? ?? true,
+      showTouchControls: json['showTouchControls'] as bool? ?? true,
       rotationDirection:
           $enumDecodeNullable(
             _$RotationDirectionEnumMap,
@@ -40,6 +41,7 @@ Map<String, dynamic> _$GameSettingsToJson(
   'showAnimations': instance.showAnimations,
   'soundEnabled': instance.soundEnabled,
   'hapticsEnabled': instance.hapticsEnabled,
+  'showTouchControls': instance.showTouchControls,
   'rotationDirection': _$RotationDirectionEnumMap[instance.rotationDirection]!,
   'touchSensitivity': instance.touchSensitivity,
   'customControls': instance.customControls,

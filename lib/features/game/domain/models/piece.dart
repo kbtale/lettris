@@ -126,13 +126,13 @@ abstract class Piece with _$Piece {
   };
 
   static const Map<TetrominoType, Color> colors = {
-    TetrominoType.I: Color(0xFF2EC4D6),
-    TetrominoType.L: Color(0xFFF08A3C),
-    TetrominoType.J: Color(0xFF4C7DF0),
-    TetrominoType.O: Color(0xFFF2C94C),
-    TetrominoType.S: Color(0xFF3FBF7F),
-    TetrominoType.Z: Color(0xFFE5484D),
-    TetrominoType.T: Color(0xFFA066E8),
+    TetrominoType.I: Color(0xFF0E7490),
+    TetrominoType.L: Color(0xFFC2410C),
+    TetrominoType.J: Color(0xFF1D4ED8),
+    TetrominoType.O: Color(0xFFA16207),
+    TetrominoType.S: Color(0xFF15803D),
+    TetrominoType.Z: Color(0xFFB91C1C),
+    TetrominoType.T: Color(0xFF7E22CE),
   };
 
   Color get color => colors[type]!;

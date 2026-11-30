@@ -40,6 +40,7 @@ class GameState {
     this.bestWord,
     this.totalCascades = 0,
     this.isNewHighScore = false,
+    this.lockCount = 0,
   });
 
   final Board board;
@@ -57,6 +58,7 @@ class GameState {
   final ClearedWord? bestWord;
   final int totalCascades;
   final bool isNewHighScore;
+  final int lockCount;
 
   bool get isPaused => status == GameStatus.paused;
   bool get isGameOver => status == GameStatus.gameOver;
@@ -77,6 +79,7 @@ class GameState {
     ClearedWord? bestWord,
     int? totalCascades,
     bool? isNewHighScore,
+    int? lockCount,
   }) {
     return GameState(
       board: board ?? this.board,
@@ -94,6 +97,7 @@ class GameState {
       bestWord: bestWord ?? this.bestWord,
       totalCascades: totalCascades ?? this.totalCascades,
       isNewHighScore: isNewHighScore ?? this.isNewHighScore,
+      lockCount: lockCount ?? this.lockCount,
     );
   }
 }
@@ -303,6 +307,7 @@ class GameController extends Notifier<GameState> {
       ),
     );
     final board = locked.copyWith(grid: result.newGrid);
+    state = state.copyWith(lockCount: state.lockCount + 1);
 
     if (result.isEmpty) {
       state = state.copyWith(board: board, canHold: true);

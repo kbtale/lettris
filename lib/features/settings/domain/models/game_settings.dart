@@ -15,6 +15,7 @@ abstract class GameSettings with _$GameSettings {
     @Default(true) bool showAnimations,
     @Default(true) bool soundEnabled,
     @Default(true) bool hapticsEnabled,
+    @Default(true) bool showTouchControls,
     @Default(RotationDirection.clockwise) RotationDirection rotationDirection,
     @Default(0.6) double touchSensitivity,
     @Default(<String, String>{}) Map<String, String> customControls,

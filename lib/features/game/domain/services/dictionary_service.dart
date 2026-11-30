@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 final dictionaryServiceProvider = Provider<DictionaryService>((ref) => DictionaryService());
 
+final dictionaryReadyProvider = FutureProvider<void>((ref) => ref.watch(dictionaryServiceProvider).initialize());
+
 final wordSetsProvider = NotifierProvider<WordSetsController, WordSetsState>(WordSetsController.new);
 
 class WordSet {
@@ -174,6 +176,7 @@ class WordSetsController extends Notifier<WordSetsState> {
   @override
   WordSetsState build() {
     final service = ref.watch(dictionaryServiceProvider);
+    ref.watch(dictionaryReadyProvider);
     return WordSetsState(sets: service.wordSets, activeId: service.activeWordSetId);
   }
 
