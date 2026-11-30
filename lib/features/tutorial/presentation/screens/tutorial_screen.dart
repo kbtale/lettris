@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/styles/glassmorphic_container.dart';
 import '../../../../core/styles/neumorphic_button.dart';
 
@@ -129,23 +128,10 @@ T-spins are special moves that can be performed with T-shaped pieces:
                               ),
                             ),
                             Expanded(
-                              child: Markdown(
-                                data: _pages[_currentPage].content,
-                                styleSheet: MarkdownStyleSheet(
-                                  blockSpacing: 10.0,
-                                  h1: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge!
-                                      .copyWith(
-                                        color: Colors.blue,
-                                        fontSize: 24,
-                                      ),
-                                  h2: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                        fontSize: 18,
-                                      ),
-                                  p: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                        height: 1.5,
-                                      ),
+                              child: SingleChildScrollView(
+                                child: Text(
+                                  _pages[_currentPage].content.replaceAll(RegExp(r'[#*`]'), '').trim(),
+                                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5),
                                 ),
                               ),
                             ),

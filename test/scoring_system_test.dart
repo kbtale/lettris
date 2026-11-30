@@ -4,7 +4,7 @@ import 'package:lettris/features/game/domain/models/scoring_system.dart';
 void main() {
   group('ScoringSystem Tests', () {
     test('getBaseWordPoints', () {
-      expect(ScoringSystem.getBaseWordPoints(3), 0);
+      expect(ScoringSystem.getBaseWordPoints(3), 100);
       expect(ScoringSystem.getBaseWordPoints(4), 200);
       expect(ScoringSystem.getBaseWordPoints(5), 400);
       expect(ScoringSystem.getBaseWordPoints(6), 800);
@@ -19,6 +19,7 @@ void main() {
       expect(ScoringSystem.getLetterPoints('FHVWY'), 150);
       expect(ScoringSystem.getLetterPoints('KJXQZ'), 250);
       expect(ScoringSystem.getLetterPoints(''), 0);
+      expect(ScoringSystem.getLetterPoints('*'), 0);
     });
 
     test('calculateWordScore basic', () {
@@ -28,7 +29,7 @@ void main() {
           isVertical: false,
           isPerfectLine: false,
         ),
-        0,
+        100 + ScoringSystem.getLetterPoints('CAT'),
       );
 
       const word1 = 'TEST';

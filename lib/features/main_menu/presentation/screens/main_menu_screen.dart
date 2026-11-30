@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/styles/animated_background.dart';
 import '../../../../core/styles/neumorphic_button.dart';
@@ -8,15 +8,15 @@ import '../../../game/presentation/screens/game_screen.dart';
 import '../../../game/presentation/screens/word_sets_screen.dart';
 import '../../../settings/presentation/screens/settings_screen.dart';
 import '../../../tutorial/presentation/screens/tutorial_screen.dart';
-import '../controllers/main_menu_controller.dart';
+import '../../../settings/presentation/controllers/settings_controller.dart';
 
 class MainMenuScreen extends ConsumerWidget {
   const MainMenuScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(mainMenuControllerProvider);
-    final controller = ref.read(mainMenuControllerProvider.notifier);
+    final language = ref.watch(settingsControllerProvider.select((s) => s.language));
+    final settings = ref.read(settingsControllerProvider.notifier);
 
     return Scaffold(
       body: SafeArea(
@@ -128,12 +128,12 @@ class MainMenuScreen extends ConsumerWidget {
                       const SizedBox(height: 20),
                       NeumorphicButton(
                         onPressed: () {
-                          controller.setLanguage(
-                            state.currentLanguage == 'en' ? 'es' : 'en',
+                          settings.update((s) => s.copyWith(language:
+                            language == 'en' ? 'es' : 'en',)
                           );
                         },
                         child: Text(
-                          state.currentLanguage == 'en' ? 'Español' : 'English',
+                          language == 'en' ? 'Español' : 'English',
                           style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                 color: Colors.white,
                               ),

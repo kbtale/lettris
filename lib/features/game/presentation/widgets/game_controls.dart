@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../controllers/game_controller.dart';
 
@@ -14,7 +14,6 @@ class GameControls extends ConsumerWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          // Left rotation button
           ElevatedButton(
             onPressed: () => controller.rotate(clockwise: false),
             style: ElevatedButton.styleFrom(
@@ -24,9 +23,8 @@ class GameControls extends ConsumerWidget {
             ),
             child: const Icon(Icons.rotate_left, color: Colors.white),
           ),
-          // 180° rotation button
           ElevatedButton(
-            onPressed: () => controller.rotate(rotate180: true),
+            onPressed: () => controller.rotate(),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.white24,
               padding: const EdgeInsets.all(12),
@@ -34,7 +32,6 @@ class GameControls extends ConsumerWidget {
             ),
             child: const Text('180°', style: TextStyle(color: Colors.white)),
           ),
-          // Right rotation button
           ElevatedButton(
             onPressed: () => controller.rotate(clockwise: true),
             style: ElevatedButton.styleFrom(

@@ -1,5 +1,5 @@
 name: lettris
-description: "A new Flutter project."
+description: "Lettris: a falling-block word puzzle game."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -19,7 +19,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.2.3 <4.0.0'
+  sdk: ^3.9.0
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -30,23 +30,19 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.2
-  flutter_riverpod: ^2.4.9
-  freezed_annotation: ^2.4.1
-  json_annotation: ^4.8.1
-  shared_preferences: ^2.2.2
-  flutter_markdown: ^0.6.18
-  simple_animations: ^5.0.2
-  flutter_animate: ^4.3.0
+  flutter_riverpod: ^3.5.0
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.12.0
+  material_ui: ^1.12.0
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^2.0.0
-  build_runner: ^2.4.7
-  freezed: ^2.4.5
-  json_serializable: ^6.7.1
-  auto_route_generator: ^7.3.2
+  flutter_lints: ^6.0.0
+  build_runner: ^2.16.1
+  freezed: ^4.0.1
+  json_serializable: ^6.15.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

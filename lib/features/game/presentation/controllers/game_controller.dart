@@ -1,364 +1,356 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../settings/domain/models/game_settings.dart';
+import '../../../settings/presentation/controllers/settings_controller.dart';
 import '../../domain/models/board.dart';
-import '../../domain/models/piece.dart';
 import '../../domain/models/game_results.dart';
+import '../../domain/models/piece.dart';
 import '../../domain/services/dictionary_service.dart';
 import 'achievement_controller.dart';
 
-final gameControllerProvider = StateNotifierProvider<GameController, GameState>((ref) {
-  return GameController(ref);
-});
+enum GameStatus { playing, paused, gameOver }
+
+final randomProvider = Provider<Random>((ref) => Random());
+
+final wordValidatorProvider = Provider<bool Function(String)>(
+  (ref) => ref.watch(dictionaryServiceProvider).isValidWord,
+);
+
+final gameControllerProvider = NotifierProvider.autoDispose<GameController, GameState>(GameController.new);
 
 class GameState {
-  final Board board;
-  final int score;
-  final int level;
-  final int linesCleared;
-  final List<Piece> upcomingPieces;
-  final List<Position> lastClearedPositions;
-
-  GameState({
+  const GameState({
     required this.board,
+    required this.upcomingPieces,
     this.score = 0,
+    this.highScore = 0,
     this.level = 1,
     this.linesCleared = 0,
-    this.upcomingPieces = const [],
-    this.lastClearedPositions = const [],
+    this.wordsCleared = 0,
+    this.status = GameStatus.playing,
+    this.canHold = true,
+    this.lastClear,
+    this.clearEvent = 0,
+    this.recentWords = const [],
+    this.bestWord,
+    this.totalCascades = 0,
+    this.isNewHighScore = false,
   });
+
+  final Board board;
+  final List<Piece> upcomingPieces;
+  final int score;
+  final int highScore;
+  final int level;
+  final int linesCleared;
+  final int wordsCleared;
+  final GameStatus status;
+  final bool canHold;
+  final ClearResult? lastClear;
+  final int clearEvent;
+  final List<ClearedWord> recentWords;
+  final ClearedWord? bestWord;
+  final int totalCascades;
+  final bool isNewHighScore;
+
+  bool get isPaused => status == GameStatus.paused;
+  bool get isGameOver => status == GameStatus.gameOver;
 
   GameState copyWith({
     Board? board,
+    List<Piece>? upcomingPieces,
     int? score,
+    int? highScore,
     int? level,
     int? linesCleared,
-    List<Piece>? upcomingPieces,
-    List<Position>? lastClearedPositions,
+    int? wordsCleared,
+    GameStatus? status,
+    bool? canHold,
+    ClearResult? lastClear,
+    int? clearEvent,
+    List<ClearedWord>? recentWords,
+    ClearedWord? bestWord,
+    int? totalCascades,
+    bool? isNewHighScore,
   }) {
     return GameState(
       board: board ?? this.board,
+      upcomingPieces: upcomingPieces ?? this.upcomingPieces,
       score: score ?? this.score,
+      highScore: highScore ?? this.highScore,
       level: level ?? this.level,
       linesCleared: linesCleared ?? this.linesCleared,
-      upcomingPieces: upcomingPieces ?? this.upcomingPieces,
-      lastClearedPositions: lastClearedPositions ?? this.lastClearedPositions,
+      wordsCleared: wordsCleared ?? this.wordsCleared,
+      status: status ?? this.status,
+      canHold: canHold ?? this.canHold,
+      lastClear: lastClear ?? this.lastClear,
+      clearEvent: clearEvent ?? this.clearEvent,
+      recentWords: recentWords ?? this.recentWords,
+      bestWord: bestWord ?? this.bestWord,
+      totalCascades: totalCascades ?? this.totalCascades,
+      isNewHighScore: isNewHighScore ?? this.isNewHighScore,
     );
   }
 }
 
-class GameController extends StateNotifier<GameState> {
-  Timer? _gameLoop;
-  bool _hardDropInProgress = false;
-  bool _softDropInProgress = false;
+class GameController extends Notifier<GameState> {
+  static const int rows = 20;
+  static const int cols = 10;
+  static const int queueSize = 5;
+  static const int recentWordLimit = 12;
+  static const String highScoreKey = 'high_score';
+  static const Duration softDropInterval = Duration(milliseconds: 45);
+
+  Timer? _gravityTimer;
   Timer? _softDropTimer;
-  bool _canHold = true;
-  final TetrominoBag _pieceBag = TetrominoBag();
-  final Ref _ref;
+  late Random _random;
+  late TetrominoBag _bag;
 
-  GameController(this._ref) : super(GameState(board: Board.empty(rows: 20, cols: 10), upcomingPieces: [])) {
-    _startGame();
-  }
+  static int levelFor({required int words, required int lines}) => 1 + (words + lines * 2) ~/ 6;
 
-  void _startGame() {
-    _generateNewPiece();
-    _startTimer();
-  }
-
-  void _generateNewPiece() {
-    if (state.upcomingPieces.isEmpty) {
-      final currentType = _pieceBag.nextPiece();
-      final upcomingTypes = _pieceBag.peekNextNPieces(5);
-      
-      final currentPiece = _createPiece(currentType);
-      final upcomingPieces = upcomingTypes.map((type) => _createPiece(type)).toList();
-      
-      state = state.copyWith(
-        board: state.board.copyWith(currentPiece: currentPiece),
-        upcomingPieces: upcomingPieces,
-        lastClearedPositions: const [],
-      );
-    } else {
-      final nextPiece = state.upcomingPieces[0];
-
-      _pieceBag.nextPiece();
-      final newType = _pieceBag.nextPiece();
-      final newPiece = _createPiece(newType);
-      
-      state = state.copyWith(
-        board: state.board.copyWith(currentPiece: nextPiece),
-        upcomingPieces: [...state.upcomingPieces.skip(1), newPiece],
-        lastClearedPositions: const [],
-      );
-    }
-  }
-
-  Piece _createPiece(TetrominoType type) {
-    return Piece.create(
-      x: (state.board.cols ~/ 2) - 1,
-      y: 0,
-      type: type,
-    );
-  }
-
-  void _startTimer() {
-    _gameLoop?.cancel();
-    _gameLoop = Timer.periodic(_getDropInterval(), (_) => _dropPiece());
-  }
-
-  Duration _getDropInterval() {
-    // Base interval is 1000ms, decreases by 50ms per level, minimum 100ms
-    final interval = max(100, 1000 - (state.level - 1) * 50);
-    return Duration(milliseconds: interval);
-  }
-
-  void _dropPiece() {
-    if (state.board.currentPiece == null) return;
-
-    final currentPiece = state.board.currentPiece!;
-    final newY = currentPiece.y + 1;
-
-    if (state.board.isValidMove(currentPiece.x, newY, currentPiece.shape)) {
-      state = state.copyWith(
-        board: state.board.copyWith(
-          currentPiece: currentPiece.copyWith(y: newY),
-        ),
-      );
-    } else {
-      _lockPieceAndUpdate();
-    }
-  }
-
-  void _lockPieceAndUpdate() {
-    if (state.board.currentPiece == null) return;
-
-    var newBoard = state.board.lockPiece();
-
-    if (newBoard.grid[0].any((cell) => cell != null)) {
-      state = state.copyWith(
-        board: newBoard.copyWith(isGameOver: true),
-      );
-      _gameLoop?.cancel();
-      return;
-    }
-
-    // Clear lines and calculate score
-    final dictionaryService = _ref.read(dictionaryServiceProvider);
-    var result = newBoard.clearLinesAndCalculateScore(dictionaryService.isValidWord);
-    newBoard = newBoard.copyWith(grid: result.newGrid);
-    
-    // Update score and lines cleared
-    if (result.score > 0 || result.linesCleared > 0) {
-      final newLinesCleared = state.linesCleared + result.linesCleared;
-      final newScore = state.score + result.score;
-      
-      state = state.copyWith(
-        board: newBoard,
-        score: newScore,
-        linesCleared: newLinesCleared,
-        level: (newLinesCleared ~/ 10) + 1,
-        lastClearedPositions: result.clearedPositions,
-      );
-
-      final achievementController = _ref.read(achievementControllerProvider.notifier);
-      
-      if (result.words.isNotEmpty) {
-        for (final word in result.words) {
-          achievementController.onWordFormed(word);
-        }
-      }
-
-      if (result.linesCleared > 0) {
-        achievementController.onPerfectLine();
-      }
-
-      achievementController.onScoreUpdate(newScore);
-    } else {
-      state = state.copyWith(
-        board: newBoard,
-        lastClearedPositions: const [],
-      );
-    }
-
-    _onPieceLocked();
-
-    // Generate next piece
-    _generateNewPiece();
-  }
-
-  void _onPieceLocked() {
-    _canHold = true;  // Reset hold ability when piece is locked
-  }
-
-  void moveLeft() {
-    if (state.board.isGameOver || state.board.currentPiece == null) return;
-
-    final currentPiece = state.board.currentPiece!;
-    final newX = currentPiece.x - 1;
-
-    if (state.board.isValidMove(newX, currentPiece.y, currentPiece.shape)) {
-      state = state.copyWith(
-        board: state.board.copyWith(
-          currentPiece: currentPiece.copyWith(x: newX),
-        ),
-      );
-    }
-  }
-
-  void moveRight() {
-    if (state.board.isGameOver || state.board.currentPiece == null) return;
-
-    final currentPiece = state.board.currentPiece!;
-    final newX = currentPiece.x + 1;
-
-    if (state.board.isValidMove(newX, currentPiece.y, currentPiece.shape)) {
-      state = state.copyWith(
-        board: state.board.copyWith(
-          currentPiece: currentPiece.copyWith(x: newX),
-        ),
-      );
-    }
-  }
-
-  List<List<T>> _rotateClockwise<T>(List<List<T>> matrix) {
-    int n = matrix.length;
-    var rotated = List.generate(
-      n,
-      (i) => List.generate(n, (j) => matrix[n - 1 - j][i], growable: false),
-      growable: false,
-    );
-    return rotated;
-  }
-
-  List<List<T>> _rotateCounterClockwise<T>(List<List<T>> matrix) {
-    int n = matrix.length;
-    var rotated = List.generate(
-      n,
-      (i) => List.generate(n, (j) => matrix[j][n - 1 - i], growable: false),
-      growable: false,
-    );
-    return rotated;
-  }
-
-  List<List<T>> _rotate180<T>(List<List<T>> matrix) {
-    int n = matrix.length;
-    var rotated = List.generate(
-      n,
-      (i) => List.generate(n, (j) => matrix[n - 1 - i][n - 1 - j], growable: false),
-      growable: false,
-    );
-    return rotated;
-  }
-
-  void rotate({bool clockwise = true, bool rotate180 = false}) {
-    if (state.board.isGameOver || state.board.currentPiece == null) return;
-
-    final currentPiece = state.board.currentPiece!;
-
-    List<List<bool>> rotatedShape;
-    List<List<String>> rotatedLetters;
-    int newRotationState;
-
-    if (rotate180) {
-      rotatedShape = _rotate180(currentPiece.shape);
-      rotatedLetters = _rotate180(currentPiece.letters);
-      newRotationState = (currentPiece.rotationState + 2) % 4;
-    } else {
-      rotatedShape = clockwise
-          ? _rotateClockwise(currentPiece.shape)
-          : _rotateCounterClockwise(currentPiece.shape);
-      rotatedLetters = clockwise
-          ? _rotateClockwise(currentPiece.letters)
-          : _rotateCounterClockwise(currentPiece.letters);
-      newRotationState = clockwise
-          ? (currentPiece.rotationState + 1) % 4
-          : (currentPiece.rotationState + 3) % 4;
-    }
-
-    final rotatedPiece = Piece(
-      shape: rotatedShape,
-      letters: rotatedLetters,
-      type: currentPiece.type,
-      x: currentPiece.x,
-      y: currentPiece.y,
-      rotationState: newRotationState,
-    );
-
-    if (state.board.isValidMove(rotatedPiece.x, rotatedPiece.y, rotatedPiece.shape)) {
-      state = state.copyWith(
-        board: state.board.copyWith(currentPiece: rotatedPiece),
-      );
-    }
-  }
-
-  void holdPiece() {
-    if (state.board.isGameOver || !_canHold || state.board.currentPiece == null) return;
-
-    final currentPiece = state.board.currentPiece;
-    final heldPiece = state.board.heldPiece;
-    
-    Piece? newCurrentPiece;
-    if (heldPiece != null) {
-      // If there's a held piece, place it at the current piece's position
-      newCurrentPiece = heldPiece.copyWith(
-        x: (state.board.cols ~/ 2) - 1,
-        y: 0,
-      );
-    } else {
-      // If there's no held piece, generate a new piece
-      newCurrentPiece = _createPiece(_pieceBag.nextPiece());
-    }
-
-    state = state.copyWith(
-      board: state.board.copyWith(
-        heldPiece: currentPiece,
-        currentPiece: newCurrentPiece,
-      ),
-    );
-
-    _canHold = false;
-  }
-
-  void hardDrop() {
-    if (state.board.isGameOver || _hardDropInProgress || state.board.currentPiece == null) return;
-    _hardDropInProgress = true;
-
-    final shadowPiece = state.board.getShadowPiece();
-    if (shadowPiece == null) return;
-
-    // Lock the piece at shadow position
-    state = state.copyWith(
-      board: state.board.copyWith(
-        currentPiece: shadowPiece,
-      ),
-    );
-
-    _lockPieceAndUpdate();
-
-    _hardDropInProgress = false;
-  }
-
-  void startSoftDrop() {
-    if (_softDropInProgress) return;
-    _softDropInProgress = true;
-    _gameLoop?.cancel();
-    _softDropTimer = Timer.periodic(
-      const Duration(milliseconds: 50),
-      (_) => _dropPiece(),
-    );
-  }
-
-  void endSoftDrop() {
-    if (!_softDropInProgress) return;
-    _softDropInProgress = false;
-    _softDropTimer?.cancel();
-    _startTimer();
+  static Duration dropIntervalFor(int level) {
+    final ms = (1000 * pow(0.85, max(0, level - 1))).round();
+    return Duration(milliseconds: max(80, ms));
   }
 
   @override
-  void dispose() {
-    _gameLoop?.cancel();
+  GameState build() {
+    _random = ref.watch(randomProvider);
+    ref.onDispose(_stopTimers);
+    final initial = _freshState(highScore: 0);
+    _restartGravity(initial.level);
+    _loadHighScore();
+    return initial;
+  }
+
+  GameState _freshState({required int highScore}) {
+    _bag = TetrominoBag(random: _random);
+    final current = _spawn(_bag.next());
+    final queue = List.generate(queueSize, (_) => _spawn(_bag.next()));
+    return GameState(
+      board: Board.empty(rows: rows, cols: cols).copyWith(currentPiece: current),
+      upcomingPieces: queue,
+      highScore: highScore,
+    );
+  }
+
+  Piece _spawn(TetrominoType type) {
+    final width = Piece.tetrominos[type]!.first.length;
+    return Piece.create(x: (cols - width) ~/ 2, y: 0, type: type, random: _random);
+  }
+
+  Future<void> _loadHighScore() async {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getInt(highScoreKey) ?? 0;
+    if (!ref.mounted || stored <= state.highScore) return;
+    state = state.copyWith(highScore: stored);
+  }
+
+  Future<void> _saveHighScore(int value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(highScoreKey, value);
+  }
+
+  void _restartGravity(int level) {
+    _gravityTimer?.cancel();
+    _gravityTimer = Timer.periodic(dropIntervalFor(level), (_) => _gravityStep());
+  }
+
+  void _stopTimers() {
+    _gravityTimer?.cancel();
     _softDropTimer?.cancel();
-    super.dispose();
+    _gravityTimer = null;
+    _softDropTimer = null;
+  }
+
+  bool get _canAct => state.status == GameStatus.playing && state.board.currentPiece != null;
+
+  void _gravityStep() {
+    if (!_canAct) return;
+    if (!_shift(0, 1)) _lockCurrent();
+  }
+
+  bool _shift(int dx, int dy) {
+    final piece = state.board.currentPiece!;
+    if (!state.board.isValidMove(piece.x + dx, piece.y + dy, piece.shape)) return false;
+    state = state.copyWith(board: state.board.copyWith(currentPiece: piece.copyWith(x: piece.x + dx, y: piece.y + dy)));
+    return true;
+  }
+
+  void moveLeft() {
+    if (_canAct) _shift(-1, 0);
+  }
+
+  void moveRight() {
+    if (_canAct) _shift(1, 0);
+  }
+
+  void rotate({bool? clockwise}) {
+    if (!_canAct) return;
+    final direction = clockwise ??
+        ref.read(settingsControllerProvider).rotationDirection == RotationDirection.clockwise;
+    final rotated = state.board.tryRotate(state.board.currentPiece!, clockwise: direction);
+    if (rotated == null) return;
+    state = state.copyWith(board: state.board.copyWith(currentPiece: rotated));
+  }
+
+  void softDropStep() {
+    if (!_canAct) return;
+    if (_shift(0, 1)) {
+      state = state.copyWith(score: state.score + 1);
+    } else {
+      _lockCurrent();
+    }
+  }
+
+  void startSoftDrop() {
+    if (_softDropTimer != null || !_canAct) return;
+    softDropStep();
+    _softDropTimer = Timer.periodic(softDropInterval, (_) => softDropStep());
+  }
+
+  void endSoftDrop() {
+    _softDropTimer?.cancel();
+    _softDropTimer = null;
+  }
+
+  void hardDrop() {
+    if (!_canAct) return;
+    final shadow = state.board.getShadowPiece()!;
+    final distance = shadow.y - state.board.currentPiece!.y;
+    state = state.copyWith(
+      board: state.board.copyWith(currentPiece: shadow),
+      score: state.score + distance * 2,
+    );
+    _lockCurrent();
+  }
+
+  void holdPiece() {
+    if (!_canAct || !state.canHold) return;
+    final current = state.board.currentPiece!.resetOrientation();
+    final held = state.board.heldPiece;
+    final stored = _spawn(current.type).copyWith(letters: current.letters);
+    if (held == null) {
+      state = state.copyWith(board: state.board.copyWith(heldPiece: stored), canHold: false);
+      _advanceQueue();
+      return;
+    }
+    final incoming = _spawn(held.type).copyWith(letters: held.letters);
+    state = state.copyWith(
+      board: state.board.copyWith(heldPiece: stored, currentPiece: incoming),
+      canHold: false,
+    );
+  }
+
+  void togglePause() {
+    if (state.status == GameStatus.gameOver) return;
+    if (state.status == GameStatus.playing) {
+      _stopTimers();
+      state = state.copyWith(status: GameStatus.paused);
+    } else {
+      state = state.copyWith(status: GameStatus.playing);
+      _restartGravity(state.level);
+    }
+  }
+
+  void pause() {
+    if (state.status == GameStatus.playing) togglePause();
+  }
+
+  void restartGame() {
+    _stopTimers();
+    state = _freshState(highScore: state.highScore);
+    _restartGravity(state.level);
+  }
+
+  void _advanceQueue() {
+    final next = state.upcomingPieces.first;
+    final queue = [...state.upcomingPieces.skip(1), _spawn(_bag.next())];
+    if (!state.board.isValidMove(next.x, next.y, next.shape)) {
+      _endGame(queue);
+      return;
+    }
+    state = state.copyWith(
+      board: state.board.copyWith(currentPiece: next),
+      upcomingPieces: queue,
+    );
+  }
+
+  void _endGame(List<Piece> queue) {
+    _stopTimers();
+    state = state.copyWith(
+      board: state.board.copyWith(currentPiece: null, isGameOver: true),
+      upcomingPieces: queue,
+      status: GameStatus.gameOver,
+    );
+  }
+
+  void _lockCurrent() {
+    endSoftDrop();
+    final settings = ref.read(settingsControllerProvider);
+    final locked = state.board.lockPiece();
+    final result = locked.resolveClears(
+      ref.read(wordValidatorProvider),
+      rules: WordRules(
+        minLength: settings.minWordLength,
+        allowHorizontal: settings.allowHorizontalWords,
+        allowVertical: settings.allowVerticalWords,
+      ),
+    );
+    final board = locked.copyWith(grid: result.newGrid);
+
+    if (result.isEmpty) {
+      state = state.copyWith(board: board, canHold: true);
+    } else {
+      _applyClear(board, result);
+    }
+    _advanceQueue();
+  }
+
+  void _applyClear(Board board, ClearResult result) {
+    final words = state.wordsCleared + result.words.length;
+    final lines = state.linesCleared + result.linesCleared;
+    final score = state.score + result.score;
+    final level = levelFor(words: words, lines: lines);
+    final best = [?state.bestWord, ...result.words].fold<ClearedWord?>(
+      null,
+      (best, w) => best == null || w.points > best.points ? w : best,
+    );
+    final beatHigh = score > state.highScore;
+    if (beatHigh) _saveHighScore(score);
+
+    final levelChanged = level != state.level;
+    state = state.copyWith(
+      board: board,
+      canHold: true,
+      score: score,
+      highScore: beatHigh ? score : state.highScore,
+      isNewHighScore: state.isNewHighScore || beatHigh,
+      wordsCleared: words,
+      linesCleared: lines,
+      level: level,
+      lastClear: result,
+      clearEvent: state.clearEvent + 1,
+      recentWords: [...result.words.reversed, ...state.recentWords].take(recentWordLimit).toList(),
+      bestWord: best,
+      totalCascades: state.totalCascades + max(0, result.cascades - 1),
+    );
+    if (levelChanged) _restartGravity(level);
+    _reportAchievements(result, score);
+  }
+
+  void _reportAchievements(ClearResult result, int score) {
+    final achievements = ref.read(achievementControllerProvider.notifier);
+    for (final word in result.words) {
+      achievements.onWordFormed(word.text);
+    }
+    for (var i = 0; i < result.linesCleared; i++) {
+      achievements.onPerfectLine();
+    }
+    achievements.onScoreUpdate(score);
   }
 }

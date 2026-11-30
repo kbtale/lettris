@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:material_ui/material_ui.dart';
 import 'neumorphic_styles.dart';
 
 class NeumorphicButton extends StatefulWidget {
@@ -58,12 +57,7 @@ class _NeumorphicButtonState extends State<NeumorphicButton> {
                   )
                 : widget.child,
           ),
-        ).animate()
-          .scale(
-            duration: const Duration(milliseconds: 150),
-            begin: const Offset(1, 1),
-            end: Offset(_isPressed ? 0.95 : 1, _isPressed ? 0.95 : 1),
-          ),
+        ),
       ),
     );
   }

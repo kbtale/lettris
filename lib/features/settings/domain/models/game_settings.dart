@@ -3,23 +3,23 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'game_settings.freezed.dart';
 part 'game_settings.g.dart';
 
-enum RotationDirection {
-  clockwise,
-  counterClockwise,
-  both
-}
+enum RotationDirection { clockwise, counterClockwise }
 
 @freezed
-class GameSettings with _$GameSettings {
+abstract class GameSettings with _$GameSettings {
   const factory GameSettings({
-    @Default(true) bool showAnimations,
-    @Default(RotationDirection.clockwise) RotationDirection rotationDirection,
-    @Default(true) bool enableTSpins,
+    @Default(3) int minWordLength,
+    @Default(true) bool allowHorizontalWords,
+    @Default(true) bool allowVerticalWords,
     @Default(true) bool showGhostPiece,
-    @Default(0.8) double touchSensitivity,
-    @Default({}) Map<String, String> customControls,
+    @Default(true) bool showAnimations,
+    @Default(true) bool soundEnabled,
+    @Default(true) bool hapticsEnabled,
+    @Default(RotationDirection.clockwise) RotationDirection rotationDirection,
+    @Default(0.6) double touchSensitivity,
+    @Default(<String, String>{}) Map<String, String> customControls,
+    @Default('en') String language,
   }) = _GameSettings;
 
-  factory GameSettings.fromJson(Map<String, dynamic> json) =>
-      _$GameSettingsFromJson(json);
+  factory GameSettings.fromJson(Map<String, dynamic> json) => _$GameSettingsFromJson(json);
 }
