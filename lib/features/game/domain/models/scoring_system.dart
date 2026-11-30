@@ -9,9 +9,15 @@ class ScoringSystem {
     'K': 50, 'J': 50, 'X': 50, 'Q': 50, 'Z': 50,
   };
 
+  static const Map<String, int> tileValues = {
+    'A': 1, 'E': 1, 'I': 1, 'O': 1, 'U': 1, 'L': 1, 'N': 1, 'S': 1, 'T': 1, 'R': 1,
+    'D': 2, 'G': 2, 'B': 3, 'C': 3, 'M': 3, 'P': 3, 'F': 4, 'H': 4, 'V': 4, 'W': 4,
+    'Y': 4, 'K': 5, 'J': 8, 'X': 8, 'Q': 10, 'Z': 10,
+  };
+
   static int tileValue(String letter) {
     if (letter == Piece.wildcard) return 0;
-    return (letterPoints[letter.toUpperCase()] ?? 0) ~/ 10;
+    return tileValues[letter.toUpperCase()] ?? 0;
   }
 
   static int getBaseWordPoints(int length) {

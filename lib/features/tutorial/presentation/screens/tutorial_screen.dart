@@ -1,186 +1,75 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../../core/styles/glassmorphic_container.dart';
-import '../../../../core/styles/neumorphic_button.dart';
 
-class TutorialScreen extends StatefulWidget {
+import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../game/presentation/widgets/game_panels.dart';
+
+class TutorialScreen extends ConsumerStatefulWidget {
   const TutorialScreen({super.key});
 
   @override
-  State<TutorialScreen> createState() => _TutorialScreenState();
+  ConsumerState<TutorialScreen> createState() => _TutorialScreenState();
 }
 
-class _TutorialScreenState extends State<TutorialScreen> {
-  int _currentPage = 0;
-  final List<TutorialPage> _pages = [
-    const TutorialPage(
-      title: 'Welcome to Lettris!',
-      content: '''
-# How to Play Lettris
-
-Lettris combines the excitement of Tetris with word-building mechanics. Here's how to play:
-
-- Blocks contain letters instead of colors
-- Form words horizontally or vertically
-- Longer words score more points
-- Special combinations like T-spins give bonus points
-''',
-    ),
-    const TutorialPage(
-      title: 'Controls',
-      content: '''
-# Game Controls
-
-## Touch Screen
-- Swipe left/right to move pieces
-- Swipe down to soft drop
-- Tap to rotate clockwise
-- Swipe up to hold piece
-
-## Keyboard (Desktop/Web)
-- Arrow Left / Right: Move Left / Right
-- Arrow Up: Rotate clockwise
-- Arrow Down: Soft drop
-- Spacebar: Hard drop
-- Shift / C: Hold piece
-''',
-    ),
-    const TutorialPage(
-      title: 'Special Moves',
-      content: '''
-# Advanced Techniques
-
-## T-Spins
-T-spins are special moves that can be performed with T-shaped pieces:
-1. Position the T piece near walls or other blocks
-2. Rotate it into a tight spot
-3. Clear lines for bonus points
-
-## Word Combinations
-- Create multiple words at once
-- Chain reactions with falling letters
-- Use special blocks for multipliers
-''',
-    ),
-  ];
-
-  void _nextPage() {
-    if (_currentPage < _pages.length - 1) {
-      setState(() => _currentPage++);
-    }
-  }
-
-  void _previousPage() {
-    if (_currentPage > 0) {
-      setState(() => _currentPage--);
-    }
-  }
+class _TutorialScreenState extends ConsumerState<TutorialScreen> {
+  int _page = 0;
 
   @override
   Widget build(BuildContext context) {
+    final s = ref.watch(stringsProvider);
+    final pages = s.tutorialPages;
+    final (title, body) = pages[_page];
+    final last = _page == pages.length - 1;
+
     return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.blue.shade900,
-              Colors.purple.shade900,
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => Navigator.pop(context),
+      appBar: AppBar(title: Text(s.tutorial)),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionLabel('${_page + 1} / ${pages.length}'),
+                  const SizedBox(height: 12),
+                  Text(title, style: Theme.of(context).textTheme.headlineSmall),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Text(body, style: const TextStyle(fontSize: 16, height: 1.55, color: Palette.inkMuted)),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Tutorial',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: GlassmorphicContainer(
-                        blur: 15,
-                        opacity: 0.1,
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: Text(
-                                _pages[_currentPage].title,
-                                style: Theme.of(context).textTheme.headlineSmall,
-                              ),
-                            ),
-                            Expanded(
-                              child: SingleChildScrollView(
-                                child: Text(
-                                  _pages[_currentPage].content.replaceAll(RegExp(r'[#*`]'), '').trim(),
-                                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5),
-                                ),
-                              ),
-                            ),
-                          ],
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 0; i < pages.length; i++)
+                        Container(
+                          width: i == _page ? 20 : 8,
+                          height: 8,
+                          margin: const EdgeInsets.only(right: 6),
+                          decoration: BoxDecoration(
+                            color: i == _page ? Palette.accent : Palette.line,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
                         ),
+                      const Spacer(),
+                      if (_page > 0)
+                        TextButton(onPressed: () => setState(() => _page--), child: Text(s.back)),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: last ? () => Navigator.of(context).maybePop() : () => setState(() => _page++),
+                        child: Text(last ? s.play : s.next),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          NeumorphicButton(
-                            onPressed: _currentPage > 0 
-                                ? () => _previousPage()
-                                : null,
-                            child: const Icon(Icons.arrow_back),
-                          ),
-                          Text('${_currentPage + 1}/${_pages.length}'),
-                          NeumorphicButton(
-                            onPressed: _currentPage < _pages.length - 1
-                                ? () => _nextPage()
-                                : () => Navigator.pop(context),
-                            child: Icon(
-                              _currentPage < _pages.length - 1
-                                  ? Icons.arrow_forward
-                                  : Icons.check,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
-}
-
-class TutorialPage {
-  final String title;
-  final String content;
-
-  const TutorialPage({
-    required this.title,
-    required this.content,
-  });
 }

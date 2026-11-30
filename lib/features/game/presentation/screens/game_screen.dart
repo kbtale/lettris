@@ -1,534 +1,392 @@
-import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:math';
-import 'package:flutter/scheduler.dart';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/l10n/app_strings.dart';
+import '../../../settings/domain/models/game_settings.dart';
+import '../../../settings/presentation/controllers/settings_controller.dart';
 import '../controllers/game_controller.dart';
-import '../widgets/held_piece_display.dart';
-import '../widgets/upcoming_pieces_display.dart';
-import '../../domain/models/piece.dart';
-import '../../domain/models/game_results.dart';
-import 'package:lettris/features/settings/presentation/controllers/settings_controller.dart';
+import '../controllers/game_feedback.dart';
+import '../controllers/key_bindings.dart';
+import '../widgets/board_view.dart';
+import '../widgets/game_overlays.dart';
+import '../widgets/game_panels.dart';
 
 class GameScreen extends ConsumerStatefulWidget {
   const GameScreen({super.key});
+
+  static const wideBreakpoint = 900.0;
 
   @override
   ConsumerState<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends ConsumerState<GameScreen> with TickerProviderStateMixin {
-  final FocusNode _focusNode = FocusNode();
-  late final Ticker _ticker;
-  final List<_Particle> _particles = [];
-  double _lastElapsedSeconds = 0.0;
+class _GameScreenState extends ConsumerState<GameScreen> {
+  final _focus = FocusNode(debugLabel: 'game');
+  late final AppLifecycleListener _lifecycle;
+  Offset _drag = Offset.zero;
+  bool _dragSoft = false;
+
+  GameController get _game => ref.read(gameControllerProvider.notifier);
 
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker(_onTick);
-    _ticker.start();
+    _lifecycle = AppLifecycleListener(onHide: () => _game.pause(), onInactive: () => _game.pause());
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
-    _focusNode.dispose();
+    _lifecycle.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  void _onTick(Duration elapsed) {
-    final currentElapsedSeconds = elapsed.inMicroseconds / 1000000.0;
-    double dt = currentElapsedSeconds - _lastElapsedSeconds;
-    if (dt < 0 || dt > 0.1) dt = 0.016;
-    _lastElapsedSeconds = currentElapsedSeconds;
-
-    if (_particles.isNotEmpty) {
-      setState(() {
-        for (var i = _particles.length - 1; i >= 0; i--) {
-          _particles[i].update(dt);
-          if (_particles[i].isDead) {
-            _particles.removeAt(i);
-          }
-        }
-      });
-    }
+  void _toggleMute() {
+    ref.read(settingsControllerProvider.notifier).update((s) => s.copyWith(soundEnabled: !s.soundEnabled));
   }
 
-  void _spawnParticles(List<Position> positions, double gameWidth, int cols) {
-    final random = Random();
-    final cellWidth = gameWidth / cols;
+  void _rotate({bool? clockwise}) {
+    final before = ref.read(gameControllerProvider).board.currentPiece;
+    _game.rotate(clockwise: clockwise);
+    if (ref.read(gameControllerProvider).board.currentPiece != before) ref.read(feedbackProvider).rotate();
+  }
 
-    for (final pos in positions) {
-      final centerX = (pos.col + 0.5) * cellWidth;
-      final centerY = (pos.row + 0.5) * cellWidth;
+  void _hold() {
+    final before = ref.read(gameControllerProvider).board.heldPiece;
+    _game.holdPiece();
+    if (ref.read(gameControllerProvider).board.heldPiece != before) ref.read(feedbackProvider).hold();
+  }
 
-      for (var i = 0; i < 15; i++) {
-        final angle = random.nextDouble() * 2 * pi;
-        final speed = 100 + random.nextDouble() * 150;
-        final vx = cos(angle) * speed;
-        final vy = sin(angle) * speed - 50;
+  void _menu() => Navigator.of(context).maybePop();
 
-        final size = 3 + random.nextDouble() * 5;
-        final maxLifetime = 0.5 + random.nextDouble() * 0.5;
-
-        final colors = [
-          Colors.orangeAccent,
-          Colors.yellowAccent,
-          Colors.cyanAccent,
-          Colors.pinkAccent,
-          Colors.purpleAccent,
-          Colors.white,
-        ];
-        final color = colors[random.nextInt(colors.length)];
-
-        _particles.add(_Particle(
-          x: centerX,
-          y: centerY,
-          vx: vx,
-          vy: vy,
-          color: color,
-          size: size,
-          maxLifetime: maxLifetime,
-        ));
-      }
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final custom = ref.read(settingsControllerProvider).customControls;
+    final action = KeyBindings.actionFor(event.logicalKey, custom);
+    if (action == null) return KeyEventResult.ignored;
+    if (event is KeyUpEvent) {
+      if (action == GameAction.softDrop) _game.endSoftDrop();
+      return KeyEventResult.handled;
     }
+    final repeat = event is KeyRepeatEvent;
+    switch (action) {
+      case GameAction.moveLeft:
+        _game.moveLeft();
+      case GameAction.moveRight:
+        _game.moveRight();
+      case GameAction.softDrop:
+        if (!repeat) _game.startSoftDrop();
+      case GameAction.hardDrop:
+        if (!repeat) _game.hardDrop();
+      case GameAction.rotateCw:
+        if (!repeat) _rotate(clockwise: true);
+      case GameAction.rotateCcw:
+        if (!repeat) _rotate(clockwise: false);
+      case GameAction.hold:
+        if (!repeat) _hold();
+      case GameAction.pause:
+        if (!repeat) _game.togglePause();
+      case GameAction.restart:
+        if (!repeat) _game.restartGame();
+      case GameAction.mute:
+        if (!repeat) _toggleMute();
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _listenFeedback(GameState? prev, GameState next) {
+    if (prev == null) return;
+    final feedback = ref.read(feedbackProvider);
+    if (next.clearEvent != prev.clearEvent && next.lastClear != null) {
+      feedback.clear(next.lastClear!.cascades);
+    } else if (next.lockCount != prev.lockCount) {
+      feedback.lock();
+    }
+    if (next.level > prev.level) feedback.levelUp();
+    if (next.isGameOver && !prev.isGameOver) feedback.gameOver();
+    if (prev.status != next.status && next.status == GameStatus.playing) _focus.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
-    final gameState = ref.watch(gameControllerProvider);
-    final controller = ref.read(gameControllerProvider.notifier);
+    final game = ref.watch(gameControllerProvider);
     final settings = ref.watch(settingsControllerProvider);
+    final strings = ref.watch(stringsProvider);
+    final animate = settings.showAnimations && !MediaQuery.disableAnimationsOf(context);
+    ref.listen(gameControllerProvider, _listenFeedback);
 
-    final availableHeight = MediaQuery.of(context).size.height;
-    final boardHeightForWidth = availableHeight * 0.8;
-    final boardWidthForWidth = boardHeightForWidth * 0.5;
-    final gameWidth = min(boardWidthForWidth, MediaQuery.of(context).size.width * 0.85);
-
-    ref.listen(gameControllerProvider.select((s) => s.clearEvent), (previous, next) {
-      final cleared = ref.read(gameControllerProvider).lastClear?.clearedPositions;
-      if (cleared != null && cleared.isNotEmpty) {
-        _spawnParticles(cleared.toList(), gameWidth, gameState.board.cols);
-      }
-    });
+    final board = Stack(
+      children: [
+        BoardView(state: game, showGhost: settings.showGhostPiece, animate: animate),
+        if (game.isPaused)
+          PauseOverlay(
+            strings: strings,
+            onResume: _game.togglePause,
+            onRestart: _game.restartGame,
+            onMenu: _menu,
+          ),
+        if (game.isGameOver)
+          GameOverOverlay(state: game, strings: strings, onPlayAgain: _game.restartGame, onMenu: _menu),
+      ],
+    );
 
     return Scaffold(
-      backgroundColor: Colors.black,
       body: Focus(
-        focusNode: _focusNode,
+        focusNode: _focus,
         autofocus: true,
-        onKeyEvent: (node, event) {
-          if (event is KeyDownEvent) {
-            final logicalKey = event.logicalKey;
-            if (_isKeyForAction(logicalKey, 'move_left', settings.customControls)) {
-              controller.moveLeft();
-              return KeyEventResult.handled;
-            } else if (_isKeyForAction(logicalKey, 'move_right', settings.customControls)) {
-              controller.moveRight();
-              return KeyEventResult.handled;
-            } else if (_isKeyForAction(logicalKey, 'rotate', settings.customControls)) {
-              controller.rotate(clockwise: true);
-              return KeyEventResult.handled;
-            } else if (_isKeyForAction(logicalKey, 'soft_drop', settings.customControls)) {
-              controller.startSoftDrop();
-              return KeyEventResult.handled;
-            } else if (_isKeyForAction(logicalKey, 'hard_drop', settings.customControls)) {
-              controller.hardDrop();
-              return KeyEventResult.handled;
-            } else if (_isKeyForAction(logicalKey, 'hold', settings.customControls)) {
-              controller.holdPiece();
-              return KeyEventResult.handled;
-            }
-          } else if (event is KeyUpEvent) {
-            final logicalKey = event.logicalKey;
-            if (_isKeyForAction(logicalKey, 'soft_drop', settings.customControls)) {
-              controller.endSoftDrop();
-              return KeyEventResult.handled;
-            }
-          }
-          return KeyEventResult.ignored;
-        },
+        onKeyEvent: _onKey,
         child: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final availableHeight = constraints.maxHeight;
-            return Center(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= GameScreen.wideBreakpoint && constraints.maxHeight >= 560;
+              return wide
+                  ? _cockpit(game, settings, strings, board, constraints)
+                  : _mobile(game, settings, strings, board, constraints);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _gestures(Widget child, GameSettings settings, double cell) {
+    final threshold = cell * (1.6 - settings.touchSensitivity * 1.1);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _rotate(),
+      onPanStart: (_) {
+        _drag = Offset.zero;
+        _dragSoft = false;
+      },
+      onPanUpdate: (details) {
+        _drag += details.delta;
+        while (_drag.dx.abs() >= threshold) {
+          if (_drag.dx > 0) {
+            _game.moveRight();
+            _drag = _drag.translate(-threshold, 0);
+          } else {
+            _game.moveLeft();
+            _drag = _drag.translate(threshold, 0);
+          }
+        }
+        while (_drag.dy >= threshold * 1.2) {
+          _dragSoft = true;
+          _game.softDropStep();
+          _drag = _drag.translate(0, -threshold * 1.2);
+        }
+      },
+      onPanEnd: (details) {
+        final v = details.velocity.pixelsPerSecond;
+        if (v.dy > 1400 && v.dy.abs() > v.dx.abs() * 1.5 && !_dragSoft) {
+          _game.hardDrop();
+        } else if (v.dy < -900 && v.dy.abs() > v.dx.abs() * 1.5) {
+          _hold();
+        }
+      },
+      child: child,
+    );
+  }
+
+  Widget _cockpit(GameState game, GameSettings settings, AppStrings strings, Widget board, BoxConstraints c) {
+    final boardHeight = min(c.maxHeight - 48, (c.maxWidth - 560) * 2);
+    final boardWidth = boardHeight / 2;
+    final cell = boardWidth / 10;
+    final preview = min(22.0, cell * 0.62);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 230,
+              height: boardHeight,
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    Panel(label: strings.hold, child: HoldBox(piece: game.board.heldPiece, canHold: game.canHold, cellSize: preview)),
+                    Panel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 12,
+                        children: [
+                          StatLine(label: strings.score, value: '${game.score}', large: true),
+                          Row(
+                            children: [
+                              Expanded(child: StatLine(label: strings.best, value: '${max(game.highScore, game.score)}', highlight: game.isNewHighScore)),
+                              Expanded(child: StatLine(label: strings.level, value: '${game.level}')),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              Expanded(child: StatLine(label: strings.words, value: '${game.wordsCleared}')),
+                              Expanded(child: StatLine(label: strings.lines, value: '${game.linesCleared}')),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Panel(label: strings.controls, child: ControlsLegend(strings: strings, custom: settings.customControls)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 24),
+            SizedBox(width: boardWidth, height: boardHeight, child: _gestures(board, settings, cell)),
+            const SizedBox(width: 24),
+            SizedBox(
+              width: 230,
+              height: boardHeight,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
                 children: [
+                  Panel(label: strings.next, child: Center(child: NextQueue(pieces: game.upcomingPieces, cellSize: preview))),
                   Expanded(
-                    child: Center(
-                      child: SizedBox(
-                        width: gameWidth,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                HeldPieceDisplay(
-                                  heldPiece: gameState.board.heldPiece,
-                                  cellSize: gameWidth * 0.067,
-                                ),
-                                SizedBox(width: gameWidth * 0.02),
-                                Expanded(
-                                  child: UpcomingPiecesDisplay(
-                                    pieces: gameState.upcomingPieces,
-                                    cellSize: gameWidth * 0.045,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            Text(
-                              'Score: ${gameState.score}',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: gameWidth * 0.08,
-                              ),
-                            ),
-                            SizedBox(height: availableHeight * 0.02),
-                            AspectRatio(
-                              aspectRatio: 0.5,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTapUp: (details) {
-                                  final localPosition = details.localPosition;
-                                  final width = gameWidth;
-                                  final height = gameWidth * 2;
-
-                                  final relX = localPosition.dx / width;
-                                  final relY = localPosition.dy / height;
-
-                                  if (relX < 0.3 && relY < 0.3) {
-                                    controller.holdPiece();
-                                    return;
-                                  }
-
-                                  if (relY < 0.5) {
-                                    controller.rotate();
-                                  } else {
-                                    if (relX < 1/3) {
-                                      controller.rotate(clockwise: false);
-                                    } else if (relX > 2/3) {
-                                      controller.rotate(clockwise: true);
-                                    }
-                                  }
-                                },
-                                onVerticalDragUpdate: (details) {
-                                  if (details.delta.dy > 0) {
-                                    controller.startSoftDrop();
-                                  } else if (details.delta.dy < -20) {
-                                    controller.hardDrop();
-                                  }
-                                },
-                                onVerticalDragEnd: (_) => controller.endSoftDrop(),
-                                onVerticalDragCancel: () => controller.endSoftDrop(),
-                                onHorizontalDragUpdate: (details) {
-                                  if (details.delta.dx > 2) {
-                                    controller.moveRight();
-                                  } else if (details.delta.dx < -2) {
-                                    controller.moveLeft();
-                                  }
-                                },
-                                child: Stack(
-                                  children: [
-                                    IgnorePointer(
-                                      child: CustomPaint(
-                                        size: Size.infinite,
-                                        painter: TouchAreaPainter(),
-                                      ),
-                                    ),
-                                    GridView.builder(
-                                      shrinkWrap: true,
-                                      physics: const NeverScrollableScrollPhysics(),
-                                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: gameState.board.cols,
-                                      ),
-                                      itemCount: gameState.board.rows * gameState.board.cols,
-                                      itemBuilder: (context, index) {
-                                        final row = index ~/ gameState.board.cols;
-                                        final col = index % gameState.board.cols;
-                                        final cell = gameState.board.grid[row][col];
-
-                                        return Container(
-                                          decoration: BoxDecoration(
-                                            border: Border.all(
-                                              color: Colors.white24,
-                                              width: 0.5,
-                                            ),
-                                            color: cell?.color,
-                                          ),
-                                          child: cell?.letter != null
-                                              ? Center(
-                                                  child: Text(
-                                                    cell!.letter!,
-                                                    style: TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: gameWidth / gameState.board.cols * 0.6,
-                                                      fontWeight: FontWeight.bold,
-                                                    ),
-                                                  ),
-                                                )
-                                              : null,
-                                        );
-                                      },
-                                    ),
-                                    if (gameState.board.currentPiece != null)
-                                      CustomPaint(
-                                        painter: PiecePainter(
-                                          piece: gameState.board.getShadowPiece()!,
-                                          cellSize: gameWidth / gameState.board.cols,
-                                          color: Colors.white24,
-                                        ),
-                                      ),
-                                    if (gameState.board.currentPiece != null)
-                                      CustomPaint(
-                                        painter: PiecePainter(
-                                          piece: gameState.board.currentPiece!,
-                                          cellSize: gameWidth / gameState.board.cols,
-                                          color: gameState.board.currentPiece!.color,
-                                        ),
-                                      ),
-                                    if (_particles.isNotEmpty)
-                                      IgnorePointer(
-                                        child: CustomPaint(
-                                          size: Size.infinite,
-                                          painter: _ParticlePainter(_particles),
-                                        ),
-                                      ),
-                                    if (gameState.board.isGameOver)
-                                      Container(
-                                        color: Colors.black87,
-                                        child: Center(
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const Text(
-                                                'Game Over',
-                                                style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 48,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 16),
-                                              Text(
-                                                'Score: ${gameState.score}',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 24,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
+                    child: Panel(
+                      label: strings.recentWords,
+                      child: Expanded(
+                        child: SingleChildScrollView(
+                          child: RecentWordsList(words: game.recentWords, strings: strings, limit: 12),
                         ),
                       ),
                     ),
                   ),
+                  _actionsRow(game, settings, strings),
                 ],
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
-    ),
-  );
-}
-
-  bool _isKeyForAction(
-    LogicalKeyboardKey key,
-    String action,
-    Map<String, String> customControls,
-  ) {
-    final mapped = customControls[action];
-    if (mapped == null) {
-      switch (action) {
-        case 'move_left':
-          return key == LogicalKeyboardKey.arrowLeft;
-        case 'move_right':
-          return key == LogicalKeyboardKey.arrowRight;
-        case 'rotate':
-          return key == LogicalKeyboardKey.arrowUp;
-        case 'soft_drop':
-          return key == LogicalKeyboardKey.arrowDown;
-        case 'hard_drop':
-          return key == LogicalKeyboardKey.space;
-        case 'hold':
-          return key == LogicalKeyboardKey.keyC ||
-              key == LogicalKeyboardKey.shiftLeft ||
-              key == LogicalKeyboardKey.shiftRight;
-      }
-      return false;
-    }
-    return key.keyLabel.toLowerCase() == mapped.toLowerCase();
-  }
-}
-
-class TouchAreaPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final holdPaint = Paint()
-      ..color = Colors.purple.withValues(alpha: 0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width * 0.3, size.height * 0.3),
-      holdPaint,
-    );
-
-    final rotatePaint = Paint()
-      ..color = Colors.yellow.withValues(alpha: 0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, size.height / 2),
-      rotatePaint,
-    );
-
-    final ccwPaint = Paint()
-      ..color = Colors.blue.withValues(alpha: 0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    canvas.drawRect(
-      Rect.fromLTWH(0, size.height / 2, size.width / 3, size.height / 2),
-      ccwPaint,
-    );
-
-    final cwPaint = Paint()
-      ..color = Colors.green.withValues(alpha: 0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    canvas.drawRect(
-      Rect.fromLTWH(size.width * 2 / 3, size.height / 2, size.width / 3, size.height / 2),
-      cwPaint,
     );
   }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class PiecePainter extends CustomPainter {
-  final Piece piece;
-  final double cellSize;
-  final Color color;
-
-  PiecePainter({
-    required this.piece,
-    required this.cellSize,
-    required this.color,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    final textPainter = TextPainter(
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
+  Widget _actionsRow(GameState game, GameSettings settings, AppStrings strings) {
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: game.isGameOver ? null : _game.togglePause,
+            icon: Icon(game.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 20),
+            label: Text(game.isPaused ? strings.resume : strings.pause),
+          ),
+        ),
+        IconButton.outlined(
+          tooltip: settings.soundEnabled ? strings.mute : strings.unmute,
+          onPressed: _toggleMute,
+          icon: Icon(settings.soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+        ),
+        IconButton.outlined(
+          tooltip: strings.restart,
+          onPressed: _game.restartGame,
+          icon: const Icon(Icons.restart_alt_rounded),
+        ),
+      ],
     );
+  }
 
-    for (var row = 0; row < piece.shape.length; row++) {
-      for (var col = 0; col < piece.shape[row].length; col++) {
-        if (piece.shape[row][col]) {
-          final rect = Rect.fromLTWH(
-            (piece.x + col) * cellSize,
-            (piece.y + row) * cellSize,
-            cellSize,
-            cellSize,
-          );
-          canvas.drawRect(rect, paint);
-
-          textPainter.text = TextSpan(
-            text: piece.letters[row][col],
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: cellSize * 0.6,
-              fontWeight: FontWeight.bold,
+  Widget _mobile(GameState game, GameSettings settings, AppStrings strings, Widget board, BoxConstraints c) {
+    final controlsHeight = settings.showTouchControls ? 132.0 : 0.0;
+    final hudHeight = 112.0;
+    final available = c.maxHeight - hudHeight - controlsHeight - 16;
+    final boardWidth = min(c.maxWidth - 24, available / 2);
+    final cell = boardWidth / 10;
+    return Column(
+      children: [
+        SizedBox(
+          height: hudHeight,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: strings.pause,
+                      onPressed: game.isGameOver ? null : _game.togglePause,
+                      icon: Icon(game.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(child: StatLine(label: strings.score, value: '${game.score}')),
+                    Expanded(child: StatLine(label: strings.best, value: '${max(game.highScore, game.score)}', highlight: game.isNewHighScore)),
+                    StatLine(label: strings.level, value: '${game.level}'),
+                    IconButton(
+                      tooltip: settings.soundEnabled ? strings.mute : strings.unmute,
+                      onPressed: _toggleMute,
+                      icon: Icon(settings.soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Expanded(
+                  child: Row(
+                    children: [
+                      const SizedBox(width: 8),
+                      SectionLabel(strings.hold),
+                      GestureDetector(
+                        onTap: _hold,
+                        child: HoldBox(piece: game.board.heldPiece, canHold: game.canHold, cellSize: 11),
+                      ),
+                      const Spacer(),
+                      SectionLabel(strings.next),
+                      const SizedBox(width: 6),
+                      NextQueue(pieces: game.upcomingPieces, cellSize: 11, count: 3, axis: Axis.horizontal),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          );
-          textPainter.layout(
-            minWidth: 0,
-            maxWidth: cellSize,
-          );
-          textPainter.paint(
-            canvas,
-            Offset(
-              (piece.x + col) * cellSize + (cellSize - textPainter.width) / 2,
-              (piece.y + row) * cellSize + (cellSize - textPainter.height) / 2,
-            ),
-          );
-        }
-      }
-    }
+          ),
+        ),
+        Expanded(
+          child: Center(
+            child: SizedBox(width: boardWidth, height: boardWidth * 2, child: _gestures(board, settings, cell)),
+          ),
+        ),
+        if (settings.showTouchControls) SizedBox(height: controlsHeight, child: _touchControls(strings)),
+      ],
+    );
   }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
-}
-
-class _Particle {
-  double x;
-  double y;
-  double vx;
-  double vy;
-  Color color;
-  double size;
-  double alpha;
-  final double maxLifetime;
-  double lifetime;
-
-  _Particle({
-    required this.x,
-    required this.y,
-    required this.vx,
-    required this.vy,
-    required this.color,
-    required this.size,
-    required this.maxLifetime,
-  })  : alpha = 1.0,
-        lifetime = maxLifetime;
-
-  void update(double dt) {
-    x += vx * dt;
-    y += vy * dt;
-    vy += 180 * dt;
-    lifetime -= dt;
-    alpha = max(0.0, lifetime / maxLifetime);
+  Widget _touchControls(AppStrings strings) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        spacing: 10,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              PressButton(icon: Icons.swap_vert_rounded, label: strings.actionLabel('hold'), size: 48, onTap: _hold),
+              PressButton(icon: Icons.rotate_left_rounded, label: strings.actionLabel('rotateCcw'), size: 48, onTap: () => _rotate(clockwise: false)),
+              PressButton(icon: Icons.rotate_right_rounded, label: strings.actionLabel('rotateCw'), size: 48, onTap: () => _rotate(clockwise: true)),
+              PressButton(icon: Icons.vertical_align_bottom_rounded, label: strings.actionLabel('hardDrop'), size: 48, accent: true, onTap: _game.hardDrop),
+            ],
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              PressButton(icon: Icons.chevron_left_rounded, label: strings.actionLabel('moveLeft'), onTap: _game.moveLeft),
+              PressButton(
+                icon: Icons.keyboard_arrow_down_rounded,
+                label: strings.actionLabel('softDrop'),
+                onPressStart: _game.startSoftDrop,
+                onPressEnd: _game.endSoftDrop,
+              ),
+              PressButton(icon: Icons.chevron_right_rounded, label: strings.actionLabel('moveRight'), onTap: _game.moveRight),
+            ],
+          ),
+        ],
+      ),
+    );
   }
-
-  bool get isDead => lifetime <= 0;
 }
 
-class _ParticlePainter extends CustomPainter {
-  final List<_Particle> particles;
-
-  _ParticlePainter(this.particles);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (final particle in particles) {
-      final paint = Paint()
-        ..color = particle.color.withValues(alpha: particle.alpha)
-        ..style = PaintingStyle.fill;
-      canvas.drawCircle(
-        Offset(particle.x, particle.y),
-        particle.size,
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
-}
