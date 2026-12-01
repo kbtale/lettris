@@ -4,6 +4,10 @@ A falling-block word puzzle game built with Flutter and Riverpod. Drop letter te
 
 **Play online:** [https://kbtale.github.io/lettris/](https://kbtale.github.io/lettris/)
 
+<p align="center">
+  <img src="docs/screenshot.png" alt="Lettris gameplay screenshot" width="360" />
+</p>
+
 ## Gameplay
 
 - **Spell words to clear tiles:** Every tetromino carries weighted Scrabble-style letters. Line up 3 or more letters horizontally or vertically to form any word in the bundled public-domain ENABLE1 dictionary (~125k words, 3 to 10 letters).
